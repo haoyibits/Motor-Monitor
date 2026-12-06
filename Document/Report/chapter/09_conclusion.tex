@@ -6,8 +6,8 @@
 
 The project progressed from a breadboard prototype built with vendor HAL code
 to a custom carrier board running firmware written entirely at register level.
-The final system drives a DC gear motor in open-loop PWM, closed-loop PID
-speed, or closed-loop PID position mode, with the PWM waveform generated
+The final system drives a DC gear motor in open-loop PWM or closed-loop PID
+speed mode, with the PWM waveform generated
 either by an on-chip timer or by a Zynq-7020 FPGA. It protects the motor
 against overcurrent using a state-dependent threshold and automatic restart,
 measures speed and displacement with a hardware quadrature encoder, renders
@@ -30,8 +30,8 @@ H-bridge power stage operates under closed-loop PID and overcurrent supervision.
 % 这几条都是从代码里核实过的现状. 如果之后修掉了某一条, 记得从这里删掉.
 
 \begin{itemize}[nosep]
-    \item \textbf{Manual PID tuning and fixed loop rate.} The speed and
-          position PID loops run at the \SI{100}{\milli\second} encoder
+    \item \textbf{Manual PID tuning and fixed loop rate.} The speed PID
+          loop runs at the \SI{100}{\milli\second} encoder
           period and rely on manual gain tuning via the OLED menu rather than
           an automated identification or auto-tuning routine.
     \item \textbf{FPGA responses.} The microcontroller does not yet parse the

@@ -198,7 +198,7 @@ Table~\ref{tab:schedule} lists the periodic tasks.
         Current monitoring  & \SI{1}{\milli\second}   & motor state update, overcurrent check, restart logic \\
         Button scan         & \SI{5}{\milli\second}   & read and debounce the four buttons \\
         User interface      & \SI{20}{\milli\second}  & process input, render one frame (\SI{50}{\hertz}) \\
-        Encoder \& PID      & \SI{100}{\milli\second} & compute speed and position, run PID update and log trace \\
+        Encoder \& PID      & \SI{100}{\milli\second} & compute speed, run PID update and log trace \\
         \bottomrule
     \end{tabular}
     \caption{Periodic tasks of the main loop.}

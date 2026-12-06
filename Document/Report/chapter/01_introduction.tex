@@ -7,10 +7,9 @@ This project implements a monitor and closed-loop controller for a brushed DC
 gear motor, built around an STM32F407VGT6 microcontroller on a custom carrier
 board. The system drives the motor through an H-bridge using either open-loop
 PWM of configurable frequency (\SI{100}{\hertz} to \SI{50}{\kilo\hertz}) and
-duty cycle, or closed-loop positional PID control for both constant-speed and
-fixed-distance (position) operation. It continuously monitors motor current to
+duty cycle, or closed-loop positional PID control at constant speed. It continuously monitors motor current to
 protect the motor and driver against overcurrent, reads a quadrature encoder
-for speed and angular-position feedback, and persists its configuration in an
+for speed feedback, and persists its configuration in an
 external SPI flash memory across power cycles. All parameters are edited on a
 \num{128}$\times$\num{64} OLED display with four push buttons, which also
 renders real-time PID response curves during operation.
@@ -58,7 +57,7 @@ described.
         averaging &
         \ref{sec:hardware}, \ref{sec:firmware}, \ref{sec:motor} \\
         Power management &
-        Motor driver stage: open-loop PWM, closed-loop PID speed and position
+        Motor driver stage: open-loop PWM, closed-loop PID speed
         control, direction and enable control, overcurrent protection &
         \ref{sec:hardware}, \ref{sec:motor} \\
         \bottomrule
@@ -98,7 +97,7 @@ Section~\ref{sec:hardware} presents the hardware design: the functional blocks,
 the custom PCB and its bring-up. Section~\ref{sec:firmware} details the
 firmware architecture, the register-level drivers, the ADC--DMA acquisition
 pipeline and task scheduling. Section~\ref{sec:motor} covers PWM generation,
-encoder feedback, closed-loop speed and position PID control, and overcurrent
+encoder feedback, closed-loop PID speed control, and overcurrent
 protection. Section~\ref{sec:fpga} describes the FPGA design and the serial
 frame protocol. Section~\ref{sec:config-ui} covers the external flash memory,
 transactional configuration storage, the OLED menu and real-time PID curve

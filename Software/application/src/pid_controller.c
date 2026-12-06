@@ -101,17 +101,25 @@ float pid_controller_compute(PID_Controller_t *pid, float target, float measured
         return 0.0f;
     }
 
-    pid->integral = clamp_float(pid->integral + error,
-                                pid->integral_min,
-                                pid->integral_max);
-
     const float derivative = pid->has_prev_error ? (error - pid->prev_error) : 0.0f;
     pid->prev_error = error;
     pid->has_prev_error = true;
 
+    const float candidate_integral = clamp_float(pid->integral + error,
+                                                 pid->integral_min,
+                                                 pid->integral_max);
     const float output = (pid->kp * error) +
-                         (pid->ki * pid->integral) +
+                         (pid->ki * candidate_integral) +
                          (pid->kd * derivative);
+
+    /* Conditional-integration anti-windup: while the output is saturated,
+     * do not let the integral grow further in the saturating direction, so
+     * it cannot hold the output at the limit once the error has shrunk. */
+    const bool saturated_high = (output > pid->output_max) && (error > 0.0f);
+    const bool saturated_low = (output < pid->output_min) && (error < 0.0f);
+    if (!saturated_high && !saturated_low) {
+        pid->integral = candidate_integral;
+    }
 
     return clamp_float(output, pid->output_min, pid->output_max);
 }

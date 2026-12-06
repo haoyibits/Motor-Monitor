@@ -40,12 +40,19 @@ static void test_pid_saturation_and_anti_windup(void)
     pid_controller_init(&pid, 1.0f, 1.0f, 0.0f, 0.0f, 100.0f);
     pid_controller_set_integral_limits(&pid, -50.0f, 50.0f);
 
-    /* Large positive error saturates both integral and output */
+    /* Large positive error saturates the output, but the integral must not
+     * wind up while saturated */
     for (int i = 0; i < 20; ++i) {
         float out = pid_controller_compute(&pid, 1000.0f, 0.0f);
         assert(approx_equal(out, 100.0f, 1e-5f));
     }
-    assert(approx_equal(pid.integral, 50.0f, 1e-5f));
+    assert(approx_equal(pid.integral, 0.0f, 1e-5f));
+
+    /* Once out of saturation the integral accumulates normally and the
+     * output leaves the limit immediately */
+    float out_unsat = pid_controller_compute(&pid, 10.0f, 0.0f);
+    assert(approx_equal(pid.integral, 10.0f, 1e-5f));
+    assert(approx_equal(out_unsat, 20.0f, 1e-5f));
 
     /* Negative output clamps to output_min = 0 */
     pid_controller_reset(&pid);
@@ -91,7 +98,11 @@ static void test_pid_speed_convergence(void)
     assert(fabsf(target_rpm - rpm) < 5.0f);
 }
 
-static void test_pid_position_convergence(void)
+/**
+ * Signed output with deadband on an integrator plant. The firmware no longer
+ * has a position mode, but the controller keeps supporting this use.
+ */
+static void test_pid_bidirectional_convergence(void)
 {
     PID_Controller_t pos_pid;
     pid_controller_init(&pos_pid, 40.0f, 0.05f, 15.0f, -100.0f, 100.0f);
@@ -157,7 +168,7 @@ int main(void)
     test_pid_saturation_and_anti_windup();
     test_pid_deadband_and_reset();
     test_pid_speed_convergence();
-    test_pid_position_convergence();
+    test_pid_bidirectional_convergence();
     test_pid_trace_ring_buffer_and_bounds();
     return 0;
 }

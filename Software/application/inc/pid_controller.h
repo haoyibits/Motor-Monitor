@@ -24,9 +24,9 @@
 
 /** @brief Single telemetry sample captured on each PID update step. */
 typedef struct {
-    float target;   /**< Target setpoint (RPM or revolutions) */
-    float measured; /**< Measured feedback (RPM or revolutions) */
-    float output;   /**< Controller output (% duty, signed for position) */
+    float target;   /**< Target setpoint (RPM) */
+    float measured; /**< Measured feedback (RPM) */
+    float output;   /**< Controller output (% duty) */
 } PID_Trace_Sample_t;
 
 /** @brief Fixed-size ring buffer of recent PID telemetry samples. */

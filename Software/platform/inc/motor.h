@@ -21,7 +21,6 @@
 /* Motor control modes */
 #define MOTOR_CONTROL_MODE_PWM          0U
 #define MOTOR_CONTROL_MODE_PID_SPEED    1U
-#define MOTOR_CONTROL_MODE_PID_POSITION 2U
 
 /**
  * @brief Motor parameter configuration structure for SPI Flash storage
@@ -30,7 +29,7 @@
  *          across system restarts including PWM settings, output source, and protection settings
  */
 typedef struct {
-    uint16_t magic_number;           // Magic number for data validation (0xA5B6)
+    uint16_t magic_number;           // Magic number for data validation (0xA5B8)
     float pwm_frequency;             // PWM frequency in Hz
     float pwm_duty_cycle;            // PWM duty cycle (0-100%)
     uint8_t output_source;           // Output source: 0=disabled, 1=STM32, 2=FPGA
@@ -39,16 +38,12 @@ typedef struct {
     uint8_t auto_restart_enable;     // Auto restart after overcurrent: 0=disabled, 1=enabled
     uint16_t auto_restart_delay_ms;  // Auto restart delay in milliseconds
     uint8_t max_restart_attempts;    // Maximum restart attempts before fault
-    uint8_t motor_control_mode;      // Motor control mode: 0=PWM, 1=PID speed, 2=PID position
+    uint8_t motor_control_mode;      // Motor control mode: 0=PWM, 1=PID speed
     float pid_target_speed_percent;  // PID target speed as percentage of max RPM (0-100%)
     float motor_max_rpm;             // Maximum motor RPM for percentage calculation
     float speed_pid_kp;              // Speed PID proportional gain
     float speed_pid_ki;              // Speed PID integral gain
     float speed_pid_kd;              // Speed PID derivative gain
-    float pid_target_revolutions;    // Position PID target distance in revolutions
-    float pos_pid_kp;                // Position PID proportional gain
-    float pos_pid_ki;                // Position PID integral gain
-    float pos_pid_kd;                // Position PID derivative gain
     uint16_t checksum;               // Simple checksum for data integrity
 } Motor_Config_t;
 
@@ -84,7 +79,13 @@ void motor_set_notification_callback(Motor_Notification_Callback_t callback);
 
 /* Flash storage configuration */
 #define MOTOR_CONFIG_FLASH_ADDRESS    0x000000  // Store config at beginning of flash
-#define MOTOR_CONFIG_MAGIC_NUMBER     0xA5B6    // Magic number for data validation
+/** Magic number for data validation. Bump it whenever the defaults or the
+ *  layout change in a way old flash contents must not survive: a stored config
+ *  with the old value fails validation and is replaced by the defaults.
+ *  0xA5B6 -> 0xA5B7: motor_max_rpm rescaled from 3000 (motor shaft) to
+ *  130 (1:90 output shaft) together with new speed PID gains.
+ *  0xA5B7 -> 0xA5B8: position (distance) PID mode and its fields removed. */
+#define MOTOR_CONFIG_MAGIC_NUMBER     0xA5B8
 
 /**
  * @brief Initialize motor configuration system and load settings from SPI Flash
@@ -206,19 +207,16 @@ void motor_pwm_config(float frequency, float duty_cycle, uint8_t output_source);
 void motor_set_pwm_duty(float duty_cycle);
 
 /**
- * @brief Reset speed and position PID controller state
- *
- * @param current_count Current accumulated encoder count used as position reference
+ * @brief Reset the speed PID controller, its setpoint ramp and the trace
  */
-void motor_pid_reset(int32_t current_count);
+void motor_pid_reset(void);
 
 /**
- * @brief Run one closed-loop PID update step for speed or position mode
+ * @brief Run one closed-loop speed PID update step
  *
  * @param current_rpm Latest measured motor speed in RPM
- * @param current_count Latest accumulated encoder count
  */
-void motor_pid_update(int32_t current_rpm, int32_t current_count);
+void motor_pid_update(int32_t current_rpm);
 
 /**
  * @brief Get read-only access to the recorded PID curve trace buffer

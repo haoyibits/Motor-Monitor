@@ -37,6 +37,19 @@ static float motor_current_limit = 2.0f;
 static void MotorConfigWindowConfirm(void);
 static void MotorConfigWindowCancel(void);
 
+/** @brief Width of the live duty bar drawn to the right of the PID plot. */
+#define PID_DUTY_BAR_WIDTH   5
+/** @brief Width reserved left of the plot for the 3-digit Y-axis labels. */
+#define PID_AXIS_LABEL_WIDTH 19
+/**
+ * @brief Smallest Y span of the auto-zoomed plot.
+ *
+ * @details The plot zooms to the samples in the window, so small speed
+ *          changes caused by small duty changes stay visible (about 0.5 rpm
+ *          per pixel in the inline view at the minimum span).
+ */
+#define PID_PLOT_MIN_SPAN_RPM 10.0f
+
 static int16_t MapPIDValueToY(float value, float min_val, float max_val,
                               int16_t top_y, int16_t height)
 {
@@ -56,16 +69,58 @@ static int16_t MapPIDValueToY(float value, float min_val, float max_val,
 }
 
 /**
- * @brief Render a real-time PID target/measured curve widget on the OLED.
+ * @brief Draw a dashed line (2 px on, 2 px off) between two points.
  *
- * @details Draws a 1-line telemetry header (Target, Measured, Output) followed
- *          by a framed scrolling plot where Target is drawn as a dotted line
- *          and Measured is drawn as a solid polyline.
+ * @details Used for the setpoint so it stays distinguishable from the solid
+ *          measured trace even where the two overlap.
  */
-static void DrawPIDCurveWidget(int16_t x, int16_t y, int16_t width, int16_t height,
-                               bool is_position_mode)
+static void DrawDashedLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
 {
-	if ((width < 16) || (height < 16)) {
+	const int16_t dx = (int16_t)((x1 > x0) ? (x1 - x0) : (x0 - x1));
+	const int16_t dy = (int16_t)((y1 > y0) ? (y0 - y1) : (y1 - y0));
+	const int16_t sx = (x0 < x1) ? 1 : -1;
+	const int16_t sy = (y0 < y1) ? 1 : -1;
+	int16_t err = (int16_t)(dx + dy);
+
+	for (;;) {
+		if (((x0 + y0) & 0x3) < 2) {
+			OLED_DrawPoint(x0, y0);
+		}
+		if ((x0 == x1) && (y0 == y1)) {
+			break;
+		}
+		const int16_t e2 = (int16_t)(2 * err);
+		if (e2 >= dy) {
+			err = (int16_t)(err + dy);
+			x0 = (int16_t)(x0 + sx);
+		}
+		if (e2 <= dx) {
+			err = (int16_t)(err + dx);
+			y0 = (int16_t)(y0 + sy);
+		}
+	}
+}
+
+/** @brief Final (unramped) speed target in RPM, used while idle. */
+static float GetPIDFinalTargetRpm(void)
+{
+	return motor_config.motor_max_rpm * (motor_config.pid_target_speed_percent / 100.0f);
+}
+
+/**
+ * @brief Render the live speed-PID view: telemetry line, plot and duty bar.
+ *
+ * @details Layout, top to bottom / left to right:
+ *          - one text line with measured/target and the commanded duty;
+ *          - Y-axis labels with the current zoom range;
+ *          - a framed plot of the last PID_TRACE_CAPACITY samples (100 ms
+ *            each, 6.4 s window), setpoint dashed, measured value solid,
+ *            auto-zoomed to the data with a small minimum span;
+ *          - a vertical bar on the right filled to the current duty (0-100 %).
+ */
+static void DrawPIDCurveWidget(int16_t x, int16_t y, int16_t width, int16_t height)
+{
+	if ((width < 32) || (height < 16)) {
 		return;
 	}
 
@@ -73,58 +128,84 @@ static void DrawPIDCurveWidget(int16_t x, int16_t y, int16_t width, int16_t heig
 
 	const PID_Trace_t *trace = motor_pid_get_trace();
 	const uint16_t count = pid_trace_count(trace);
-	char header[24];
+	char text[24];
 
+	/* --- Telemetry line ------------------------------------------------ */
 	PID_Trace_Sample_t latest;
-	if (pid_trace_latest(trace, &latest)) {
-		if (is_position_mode) {
-			snprintf(header, sizeof(header), "T:%.1f M:%.1f O:%d",
-			         (double)latest.target, (double)latest.measured, (int)latest.output);
-		} else {
-			snprintf(header, sizeof(header), "T:%d M:%d O:%d%%",
-			         (int)latest.target, (int)latest.measured, (int)latest.output);
-		}
+	const bool has_sample = pid_trace_latest(trace, &latest);
+	float duty_percent = 0.0f;
+	if (has_sample) {
+		duty_percent = latest.output;
+		snprintf(text, sizeof(text), "%d/%drpm D:%.1f%%",
+		         (int)latest.measured, (int)latest.target, (double)latest.output);
 	} else {
-		if (is_position_mode) {
-			snprintf(header, sizeof(header), "T:%.1f rev (IDLE)",
-			         (double)motor_config.pid_target_revolutions);
-		} else {
-			int target_rpm = (int)(motor_config.motor_max_rpm *
-			                       (motor_config.pid_target_speed_percent / 100.0f));
-			snprintf(header, sizeof(header), "T:%d RPM (IDLE)", target_rpm);
-		}
+		snprintf(text, sizeof(text), "Target %drpm (idle)", (int)GetPIDFinalTargetRpm());
+	}
+	OLED_ShowString(x, y, text, OLED_6X8_HALF);
+
+	/* --- Geometry ------------------------------------------------------ */
+	const float min_span = PID_PLOT_MIN_SPAN_RPM;
+	float y_min = 0.0f;
+	float y_max = 1.0f;
+	if (count > 0U) {
+		pid_trace_compute_bounds(trace, min_span, &y_min, &y_max);
+	} else {
+		const float target = GetPIDFinalTargetRpm();
+		y_min = target - min_span;
+		y_max = target + min_span;
+	}
+	if (y_min < 0.0f) {
+		/* Speed magnitude is never negative: keep the zoom window above 0 */
+		y_max -= y_min;
+		y_min = 0.0f;
 	}
 
-	OLED_ShowString(x, y, header, OLED_6X8_HALF);
-
-	const int16_t plot_x = x;
+	const int16_t label_w = PID_AXIS_LABEL_WIDTH;
+	const int16_t plot_x = (int16_t)(x + label_w);
 	const int16_t plot_y = (int16_t)(y + 9);
-	const int16_t plot_w = width;
+	const int16_t plot_w = (int16_t)(width - label_w - PID_DUTY_BAR_WIDTH - 2);
 	const int16_t plot_h = (int16_t)(height - 9);
-	if ((plot_w < 6) || (plot_h < 6)) {
+	if ((plot_w < 8) || (plot_h < 8)) {
 		return;
 	}
 
+	/* Y-axis labels show the current zoom window */
+	snprintf(text, sizeof(text), "%d", (int)(y_max + 0.5f));
+	OLED_ShowString(x, plot_y, text, OLED_6X8_HALF);
+	snprintf(text, sizeof(text), "%d", (int)(y_min + 0.5f));
+	OLED_ShowString(x, (int16_t)(plot_y + plot_h - 8), text, OLED_6X8_HALF);
+
 	OLED_DrawRectangle(plot_x, plot_y, plot_w, plot_h, OLED_UNFILLED);
 
+	/* --- Duty bar ------------------------------------------------------ */
+	const int16_t bar_x = (int16_t)(plot_x + plot_w + 2);
+	OLED_DrawRectangle(bar_x, plot_y, PID_DUTY_BAR_WIDTH, plot_h, OLED_UNFILLED);
+	if (duty_percent > 100.0f) {
+		duty_percent = 100.0f;
+	}
+	const int16_t bar_inner_h = (int16_t)(plot_h - 2);
+	const int16_t fill_h = (int16_t)((duty_percent / 100.0f) * (float)bar_inner_h + 0.5f);
+	if (fill_h > 0) {
+		OLED_DrawRectangle((int16_t)(bar_x + 1), (int16_t)(plot_y + 1 + bar_inner_h - fill_h),
+		                   (int16_t)(PID_DUTY_BAR_WIDTH - 2), fill_h, OLED_FILLED);
+	}
+
+	/* --- Traces -------------------------------------------------------- */
 	const int16_t inner_x = (int16_t)(plot_x + 1);
 	const int16_t inner_y = (int16_t)(plot_y + 1);
 	const int16_t inner_w = (int16_t)(plot_w - 2);
 	const int16_t inner_h = (int16_t)(plot_h - 2);
 
 	if (count == 0U) {
-		const int16_t mid_y = (int16_t)(inner_y + (inner_h / 2));
-		for (int16_t px = inner_x; px < (inner_x + inner_w); px += 3) {
-			OLED_DrawPoint(px, mid_y);
-		}
+		/* Idle: show where the setpoint will be */
+		const float target = GetPIDFinalTargetRpm();
+		const int16_t ty = MapPIDValueToY(target, y_min, y_max, inner_y, inner_h);
+		DrawDashedLine(inner_x, ty, (int16_t)(inner_x + inner_w - 1), ty);
 		return;
 	}
 
-	float y_min = 0.0f;
-	float y_max = 1.0f;
-	pid_trace_compute_bounds(trace, is_position_mode ? 0.5f : 100.0f, &y_min, &y_max);
-
 	int16_t prev_x = inner_x;
+	int16_t prev_target_y = inner_y;
 	int16_t prev_meas_y = inner_y;
 
 	for (uint16_t i = 0U; i < count; ++i) {
@@ -138,39 +219,28 @@ static void DrawPIDCurveWidget(int16_t x, int16_t y, int16_t width, int16_t heig
 		const int16_t target_y = MapPIDValueToY(sample.target, y_min, y_max, inner_y, inner_h);
 		const int16_t meas_y = MapPIDValueToY(sample.measured, y_min, y_max, inner_y, inner_h);
 
-		/* Dotted reference line for target setpoint */
-		OLED_DrawPoint(px, target_y);
-
-		/* Solid polyline for measured feedback */
 		if (i == 0U) {
+			OLED_DrawPoint(px, target_y);
 			OLED_DrawPoint(px, meas_y);
 		} else {
+			DrawDashedLine(prev_x, prev_target_y, px, target_y);
 			OLED_DrawLine(prev_x, prev_meas_y, px, meas_y);
 		}
 
 		prev_x = px;
+		prev_target_y = target_y;
 		prev_meas_y = meas_y;
 	}
 }
 
 static void DrawPIDSpeedCurveInline(void)
 {
-	DrawPIDCurveWidget(0, 29, OLED_WIDTH, 35, false);
-}
-
-static void DrawPIDPositionCurveInline(void)
-{
-	DrawPIDCurveWidget(0, 29, OLED_WIDTH, 35, true);
+	DrawPIDCurveWidget(0, 29, OLED_WIDTH, 35);
 }
 
 static void DrawPIDSpeedCurveFull(void)
 {
-	DrawPIDCurveWidget(0, 12, OLED_WIDTH, 52, false);
-}
-
-static void DrawPIDPositionCurveFull(void)
-{
-	DrawPIDCurveWidget(0, 12, OLED_WIDTH, 52, true);
+	DrawPIDCurveWidget(0, 0, OLED_WIDTH, OLED_HEIGHT);
 }
 
 /** @brief Shared animation speed for menu transitions (see `General_MovingSpeed`). */
@@ -396,7 +466,7 @@ MenuWindow SpeedPIDKpWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.speed_pid_kp,
-	.Prob_DataStep = 0.01f,
+	.Prob_DataStep = 0.05f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
 	.Prob_BottomDistance = 3,
@@ -418,7 +488,7 @@ MenuWindow SpeedPIDKiWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.speed_pid_ki,
-	.Prob_DataStep = 0.005f,
+	.Prob_DataStep = 0.02f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
 	.Prob_BottomDistance = 3,
@@ -443,94 +513,6 @@ MenuWindow SpeedPIDKdWindow = {
 	.Prob_DataStep = 0.01f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
-	.Prob_BottomDistance = 3,
-	.Prob_LineHeight = 8,
-	.Prob_SideDistance = 4,
-};
-
-/** @brief Position PID target distance setting window (in revolutions). */
-MenuWindow PIDTargetRevsWindow = {
-	.General_Width = 80,
-	.General_Height = 28,
-	.Text_String = "Target Revs",
-	.Text_FontSize = OLED_UI_FONT_12,
-	.Text_FontSideDistance = 4,
-	.Text_FontTopDistance = 3,
-	.General_WindowType = WINDOW_ROUNDRECTANGLE,
-	.General_ContinueTime = 4.0f,
-	.General_OnConfirm = MotorConfigWindowConfirm,
-	.General_OnCancel = MotorConfigWindowCancel,
-
-	.Prob_Data_Float = &motor_ui_model.pid_target_revolutions,
-	.Prob_DataStep = 0.5f,
-	.Prob_MinData = 0.0f,
-	.Prob_MaxData = 100.0f,
-	.Prob_BottomDistance = 3,
-	.Prob_LineHeight = 8,
-	.Prob_SideDistance = 4,
-};
-
-/** @brief Position PID Kp setting window. */
-MenuWindow PosPIDKpWindow = {
-	.General_Width = 80,
-	.General_Height = 28,
-	.Text_String = "Pos Kp",
-	.Text_FontSize = OLED_UI_FONT_12,
-	.Text_FontSideDistance = 4,
-	.Text_FontTopDistance = 3,
-	.General_WindowType = WINDOW_ROUNDRECTANGLE,
-	.General_ContinueTime = 4.0f,
-	.General_OnConfirm = MotorConfigWindowConfirm,
-	.General_OnCancel = MotorConfigWindowCancel,
-
-	.Prob_Data_Float = &motor_ui_model.pos_pid_kp,
-	.Prob_DataStep = 1.0f,
-	.Prob_MinData = 0.0f,
-	.Prob_MaxData = 500.0f,
-	.Prob_BottomDistance = 3,
-	.Prob_LineHeight = 8,
-	.Prob_SideDistance = 4,
-};
-
-/** @brief Position PID Ki setting window. */
-MenuWindow PosPIDKiWindow = {
-	.General_Width = 80,
-	.General_Height = 28,
-	.Text_String = "Pos Ki",
-	.Text_FontSize = OLED_UI_FONT_12,
-	.Text_FontSideDistance = 4,
-	.Text_FontTopDistance = 3,
-	.General_WindowType = WINDOW_ROUNDRECTANGLE,
-	.General_ContinueTime = 4.0f,
-	.General_OnConfirm = MotorConfigWindowConfirm,
-	.General_OnCancel = MotorConfigWindowCancel,
-
-	.Prob_Data_Float = &motor_ui_model.pos_pid_ki,
-	.Prob_DataStep = 0.05f,
-	.Prob_MinData = 0.0f,
-	.Prob_MaxData = 100.0f,
-	.Prob_BottomDistance = 3,
-	.Prob_LineHeight = 8,
-	.Prob_SideDistance = 4,
-};
-
-/** @brief Position PID Kd setting window. */
-MenuWindow PosPIDKdWindow = {
-	.General_Width = 80,
-	.General_Height = 28,
-	.Text_String = "Pos Kd",
-	.Text_FontSize = OLED_UI_FONT_12,
-	.Text_FontSideDistance = 4,
-	.Text_FontTopDistance = 3,
-	.General_WindowType = WINDOW_ROUNDRECTANGLE,
-	.General_ContinueTime = 4.0f,
-	.General_OnConfirm = MotorConfigWindowConfirm,
-	.General_OnCancel = MotorConfigWindowCancel,
-
-	.Prob_Data_Float = &motor_ui_model.pos_pid_kd,
-	.Prob_DataStep = 0.5f,
-	.Prob_MinData = 0.0f,
-	.Prob_MaxData = 200.0f,
 	.Prob_BottomDistance = 3,
 	.Prob_LineHeight = 8,
 	.Prob_SideDistance = 4,
@@ -670,22 +652,6 @@ void SpeedPIDKdSettingWindow(void){
 	MotorConfigWindowBegin(MOTOR_UI_FIELD_SPEED_PID_KD, &SpeedPIDKdWindow);
 }
 
-void PIDTargetRevsSettingWindow(void){
-	MotorConfigWindowBegin(MOTOR_UI_FIELD_PID_TARGET_REVS, &PIDTargetRevsWindow);
-}
-
-void PosPIDKpSettingWindow(void){
-	MotorConfigWindowBegin(MOTOR_UI_FIELD_POS_PID_KP, &PosPIDKpWindow);
-}
-
-void PosPIDKiSettingWindow(void){
-	MotorConfigWindowBegin(MOTOR_UI_FIELD_POS_PID_KI, &PosPIDKiWindow);
-}
-
-void PosPIDKdSettingWindow(void){
-	MotorConfigWindowBegin(MOTOR_UI_FIELD_POS_PID_KD, &PosPIDKdWindow);
-}
-
 /**
  * @brief Show overcurrent fault popup window
  */
@@ -782,31 +748,6 @@ void PIDSpeedControlMenuCallback(void)
     }
 }
 
-/**
- * @brief PID Position Control submenu callback - Apply PID distance control when entering submenu
- */
-void PIDPositionControlMenuCallback(void)
-{
-    SEGGER_RTT_printf(0, "UI: Entering PID Position Control submenu\r\n");
-    
-    (void)motor_ui_set_control_mode(MOTOR_CONTROL_MODE_PID_POSITION);
-    
-    /* Sync UI variables from current motor config */
-    motor_ui_update_from_config();
-    
-    /* Log PID position settings */
-    SEGGER_RTT_printf(0, "UI: PID position settings - Target Revs: %.2f\r\n",
-                     motor_config.pid_target_revolutions);
-    
-    /* Apply PID configuration if motor is enabled */
-    if (motor_config.output_source > 0) {
-        SEGGER_RTT_printf(0, "UI: Applying PID position control\r\n");
-        motor_apply_config();
-    } else {
-        SEGGER_RTT_printf(0, "UI: Motor disabled, PID position mode set but not applied\r\n");
-    }
-}
-
 /** @brief Main menu items (tiles): top-level navigation. */
 MenuItem MainMenuItems[] = {
 	{.General_item_text = "Motor Settings",.General_callback = NULL,.General_SubMenuPage = &MotorMenuPage,.Tiles_Icon = Image_motor},
@@ -820,8 +761,7 @@ MenuItem MainMenuItems[] = {
 MenuItem MotorMenuItems[] = {
 	{.General_item_text = "Output Source",.General_callback = NULL,.General_SubMenuPage = &OutputSourceMenuPage,.Tiles_Icon = Image_output_source},
 	{.General_item_text = "PWM Control",.General_callback = NULL,.General_SubMenuPage = &PWMControlMenuPage,.Tiles_Icon = Image_pwm_control},
-	{.General_item_text = "PID Speed Control",.General_callback = NULL,.General_SubMenuPage = &PIDControlMenuPage,.Tiles_Icon = Image_pid_control},
-	{.General_item_text = "PID Position",.General_callback = NULL,.General_SubMenuPage = &PIDPositionMenuPage,.Tiles_Icon = Image_pid_control},
+	{.General_item_text = "PID Control",.General_callback = NULL,.General_SubMenuPage = &PIDControlMenuPage,.Tiles_Icon = Image_pid_control},
 	
 	{.General_item_text = NULL}, // Terminator
 };
@@ -831,7 +771,6 @@ MenuItem OutputSourceMenuItems[] = {
 	{.General_item_text = "Disabled",.General_callback = SetOutputSourceDisabled,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "STM32",.General_callback = SetOutputSourceSTM32,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "FPGA",.General_callback = SetOutputSourceFPGA,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
 };
@@ -841,7 +780,6 @@ MenuItem PWMControlMenuItems[] = {
 	{.General_item_text = "PWM Frequency",.General_callback = PWMFrequencySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_frequency_khz},
 	{.General_item_text = "PWM Duty",.General_callback = PWMDutySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_duty_percent},
 	{.General_item_text = "Motor Direction",.General_callback = NULL,.General_SubMenuPage = &MotorDirectionMenuPage,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
 };
@@ -854,27 +792,20 @@ MenuItem PIDControlMenuItems[] = {
 	{.General_item_text = "Speed Ki",.General_callback = SpeedPIDKiSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.speed_pid_ki},
 	{.General_item_text = "Speed Kd",.General_callback = SpeedPIDKdSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.speed_pid_kd},
 	{.General_item_text = "Motor Direction",.General_callback = NULL,.General_SubMenuPage = &PIDDirectionMenuPage,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
 };
 
-/** @brief PID Position (Distance) Control submenu items. */
-MenuItem PIDPositionMenuItems[] = {
-	{.General_item_text = "PID Curve",.General_callback = NULL,.General_SubMenuPage = &PIDPositionCurvePage,.List_BoolRadioBox = NULL},
-	{.General_item_text = "Target Revs",.General_callback = PIDTargetRevsSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pid_target_revolutions},
-	{.General_item_text = "Pos Kp",.General_callback = PosPIDKpSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pos_pid_kp},
-	{.General_item_text = "Pos Ki",.General_callback = PosPIDKiSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pos_pid_ki},
-	{.General_item_text = "Pos Kd",.General_callback = PosPIDKdSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pos_pid_kd},
-	{.General_item_text = "Motor Direction",.General_callback = NULL,.General_SubMenuPage = &PIDPosDirectionMenuPage,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
-
-	{.General_item_text = NULL},
-};
-
-/** @brief Minimal header item for full-screen PID curve view (Enter or Back returns). */
+/**
+ * @brief Placeholder item of the full-screen PID curve views.
+ *
+ * @details The engine needs at least one item per list page (it divides by
+ *          the item count), but nothing is shown: the empty text draws no
+ *          title and the curve widget covers the whole screen. The physical
+ *          Return button leaves the page.
+ */
 MenuItem PIDCurveMenuItems[] = {
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
+	{.General_item_text = "",.General_callback = NULL,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
 };
@@ -883,7 +814,6 @@ MenuItem PIDCurveMenuItems[] = {
 MenuItem MotorDirectionMenuItems[] = {
 	{.General_item_text = "Clockwise",.General_callback = SetDirectionClockwise,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "Counter-clockwise",.General_callback = SetDirectionCounterclockwise,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
 };
@@ -894,7 +824,6 @@ MenuItem ProtectionMenuItems[] = {
 	{.General_item_text = "Auto Restart",.General_callback = ProtectionSaveCallback,.General_SubMenuPage = NULL,.List_BoolRadioBox = &motor_ui_model.auto_restart},
 	{.General_item_text = "Restart Delay",.General_callback = RestartDelaySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_IntBox = &motor_ui_model.restart_delay_ms},
 	{.General_item_text = "Max Attempts",.General_callback = MaxRestartAttemptsSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_IntBox = &motor_ui_model.max_restart_attempts},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL}, // Terminator
 };
@@ -913,7 +842,6 @@ MenuItem DeviceInfoMenuItems[] = {
         {.General_item_text = " TB6612FNG",.General_callback = NULL,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "-[Current Detect:]",.General_callback = NULL,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = " INA 169",.General_callback = NULL,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
-	{.General_item_text = "[Back]",.General_callback = OLED_UI_Back,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},/* Last item's General_item_text is NULL, marking it as the array terminator */
 };
@@ -938,7 +866,7 @@ MenuPage MainMenuPage = {
 	.Tiles_TileHeight = 32,						 // Tile height
 };
 
-/** @brief Motor Settings menu page (tiles): Output Source / PWM Control / PID Speed Control. */
+/** @brief Motor Settings menu page (tiles): Output Source / PWM Control / PID Control. */
 MenuPage MotorMenuPage = {
 	// Common properties, required
 	.General_MenuType = MENU_TYPE_TILES,  		// Tiles menu type
@@ -980,7 +908,7 @@ MenuPage PWMControlMenuPage = {
 	.List_StartPointY = 2,                      // List start Y coordinate
 };
 
-/** @brief PID Speed Control menu page (top list + bottom live PID curve). */
+/** @brief PID Control (constant speed) menu page (top list + bottom live PID curve). */
 MenuPage PIDControlMenuPage = {
 	// Common properties, required
 	.General_MenuType = MENU_TYPE_LIST,  		// List menu type
@@ -1002,57 +930,16 @@ MenuPage PIDControlMenuPage = {
 	.List_StartPointY = 1,                      // List start Y coordinate
 };
 
-/** @brief PID Position (Distance) Control menu page (top list + bottom live PID curve). */
-MenuPage PIDPositionMenuPage = {
-	// Common properties, required
-	.General_MenuType = MENU_TYPE_LIST,  		// List menu type
-	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,	// Cursor style
-	.General_FontSize = OLED_UI_FONT_12,		// Font size
-	.General_ParentMenuPage = &MotorMenuPage,	// Parent menu is motor menu
-	.General_LineSpace = 2,						// Line spacing in pixels
-	.General_MoveStyle = UNLINEAR,				// Non-linear animation
-	.General_MovingSpeed = SPEED,				// Animation speed
-	.General_ShowAuxiliaryFunction = DrawPIDPositionCurveInline,
-	.General_OnEnter = PIDPositionControlMenuCallback,
-	.General_MenuItems = PIDPositionMenuItems,	// Menu items array
-
-	// Special properties for list menu type
-	.List_MenuArea = {0, 0, 128, 28},			// Top area for 2 list items
-	.List_IfDrawFrame = false,					// Whether to draw frame
-	.List_IfDrawLinePerfix = true,				// Whether to draw line prefix
-	.List_StartPointX = 4,                      // List start X coordinate
-	.List_StartPointY = 1,                      // List start Y coordinate
-};
-
 /** @brief Full-screen PID Speed curve view. */
 MenuPage PIDSpeedCurvePage = {
 	.General_MenuType = MENU_TYPE_LIST,
-	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,
+	.General_CursorStyle = NOT_SHOW,
 	.General_FontSize = OLED_UI_FONT_8,
 	.General_ParentMenuPage = &PIDControlMenuPage,
 	.General_LineSpace = 1,
 	.General_MoveStyle = UNLINEAR,
 	.General_MovingSpeed = SPEED,
 	.General_ShowAuxiliaryFunction = DrawPIDSpeedCurveFull,
-	.General_MenuItems = PIDCurveMenuItems,
-
-	.List_MenuArea = {0, 0, 128, 11},
-	.List_IfDrawFrame = false,
-	.List_IfDrawLinePerfix = false,
-	.List_StartPointX = 2,
-	.List_StartPointY = 1,
-};
-
-/** @brief Full-screen PID Position curve view. */
-MenuPage PIDPositionCurvePage = {
-	.General_MenuType = MENU_TYPE_LIST,
-	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,
-	.General_FontSize = OLED_UI_FONT_8,
-	.General_ParentMenuPage = &PIDPositionMenuPage,
-	.General_LineSpace = 1,
-	.General_MoveStyle = UNLINEAR,
-	.General_MovingSpeed = SPEED,
-	.General_ShowAuxiliaryFunction = DrawPIDPositionCurveFull,
 	.General_MenuItems = PIDCurveMenuItems,
 
 	.List_MenuArea = {0, 0, 128, 11},
@@ -1167,23 +1054,3 @@ MenuPage PIDDirectionMenuPage = {
 	.List_StartPointY = 2,                      // List start Y coordinate
 };
 
-/** @brief Motor direction selection menu page, reached from PID Position Control. */
-MenuPage PIDPosDirectionMenuPage = {
-	// Common properties, required
-	.General_MenuType = MENU_TYPE_LIST,  		// List menu type
-	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,	// Round rectangle cursor
-	.General_FontSize = OLED_UI_FONT_12,		// Font size
-	.General_ParentMenuPage = &PIDPositionMenuPage,	// Parent is PID position menu
-	.General_LineSpace = 4,						// Line spacing in pixels
-	.General_MoveStyle = UNLINEAR,				// Non-linear animation
-	.General_MovingSpeed = SPEED,				// Animation speed
-	.General_ShowAuxiliaryFunction = NULL,		// Auxiliary display function
-	.General_MenuItems = MotorDirectionMenuItems,	// Menu items array
-
-	// Special properties for list menu type
-	.List_MenuArea = {0, 0, 128, 64},			// List display area
-	.List_IfDrawFrame = false,					// Whether to draw frame
-	.List_IfDrawLinePerfix = false,				// Whether to draw line prefix
-	.List_StartPointX = 4,                      // List start X coordinate
-	.List_StartPointY = 2,                      // List start Y coordinate
-};

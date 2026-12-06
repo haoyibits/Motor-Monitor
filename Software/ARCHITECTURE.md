@@ -81,7 +81,7 @@ or the linker/startup files. Those are candidates for a separately reviewed C2.
 ## Hardware validation checklist
 
 1. Boot with valid and erased flash; confirm safe motor-disabled startup.
-2. Navigate Main > Motor Settings > PWM Control and PID Speed Control.
+2. Navigate Main > Motor Settings > PWM Control and PID Control.
 3. For each value window, verify Up/Down, Enter commit, Back cancel, and timeout cancel.
 4. Set restart delay above 32767 ms and reboot to verify persistence.
 5. Select Disabled, STM32, and FPGA sources and verify enable/direction behavior.

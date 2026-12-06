@@ -23,12 +23,12 @@ extern "C" {
 #include "OLED_UI.h"
 
 /* Forward declarations of the menu item arrays defined in ui_menu.c */
-extern MenuItem MainMenuItems[],MotorMenuItems[],PWMControlMenuItems[],PIDControlMenuItems[],PIDPositionMenuItems[],PIDCurveMenuItems[],OutputSourceMenuItems[],MotorDirectionMenuItems[],ProtectionMenuItems[],DeviceInfoMenuItems[],
+extern MenuItem MainMenuItems[],MotorMenuItems[],PWMControlMenuItems[],PIDControlMenuItems[],PIDCurveMenuItems[],OutputSourceMenuItems[],MotorDirectionMenuItems[],ProtectionMenuItems[],DeviceInfoMenuItems[],
 MaxRestartDecisionMenuItems[],AboutOLED_UIMenuItems[],DrawMenuItems[],MoreMenuItems[],Font8MenuItems[] ,Font12MenuItems[] ,
 Font16MenuItems[] ,Font20MenuItems[],LongMenuItems[],SpringMenuItems[],LongListMenuItems[],SmallAreaMenuItems[];
 
 /* Forward declarations of the menu pages defined in ui_menu.c */
-extern MenuPage MainMenuPage,MotorMenuPage,PWMControlMenuPage,PIDControlMenuPage,PIDPositionMenuPage,PIDSpeedCurvePage,PIDPositionCurvePage,OutputSourceMenuPage,MotorDirectionMenuPage,PIDDirectionMenuPage,PIDPosDirectionMenuPage,ProtectionMenuPage,DeviceInfoMenuPage,
+extern MenuPage MainMenuPage,MotorMenuPage,PWMControlMenuPage,PIDControlMenuPage,PIDSpeedCurvePage,OutputSourceMenuPage,MotorDirectionMenuPage,PIDDirectionMenuPage,ProtectionMenuPage,DeviceInfoMenuPage,
 MaxRestartDecisionMenuPage,AboutOLED_UIMenuPage,DrawMenuPage,MoreMenuPage,Font8MenuPage,Font12MenuPage,Font16MenuPage,
 Font20MenuPage,LongMenuPage,SpringMenuPage,LongListMenuPage,SmallAreaMenuPage;
 
@@ -85,21 +85,16 @@ void PIDTargetSpeedSettingWindow(void);
 void SpeedPIDKpSettingWindow(void);
 void SpeedPIDKiSettingWindow(void);
 void SpeedPIDKdSettingWindow(void);
-void PIDTargetRevsSettingWindow(void);
-void PosPIDKpSettingWindow(void);
-void PosPIDKiSettingWindow(void);
-void PosPIDKdSettingWindow(void);
 
 /**
  * @brief Motor control submenu entry callbacks.
  * @details Invoked via `General_OnEnter` when entering the PWM Control /
- *          PID Speed Control / PID Position Control submenu: switches the
+ *          PID Control (constant speed) submenu: switches the
  *          motor control mode, re-syncs the UI view model, and applies the
  *          config if the motor is enabled.
  */
 void PWMControlMenuCallback(void);
 void PIDSpeedControlMenuCallback(void);
-void PIDPositionControlMenuCallback(void);
 
 
 #ifdef __cplusplus

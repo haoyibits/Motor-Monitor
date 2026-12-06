@@ -187,7 +187,7 @@ void button_handler(void)
 void encoder_handler(void)
 {
     int32_t speed_rpm = encoder_calculate_speed_rpm(&motor_encoder, systick_get_ms());
-    motor_pid_update(speed_rpm, motor_encoder.TotalCount);
+    motor_pid_update(speed_rpm);
 }
 
 /**

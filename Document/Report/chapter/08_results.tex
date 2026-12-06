@@ -31,7 +31,7 @@ through CTest. Table~\ref{tab:host-tests} lists them; all four pass.
         \code{test\_pid\_controller} &
         Positional PID controller: exact P+I+D formula, output saturation and
         integral anti-windup, deadband and reset behaviour, closed-loop speed
-        and bidirectional position convergence on simulated plants, and
+        and bidirectional (signed-output) convergence on simulated plants, and
         \num{64}-sample trace ring-buffer wrap-around and Y-axis auto-scaling \\
         \bottomrule
     \end{tabular}
@@ -114,7 +114,7 @@ on the board with the checklist of Table~\ref{tab:checklist}.
         \textbf{No.} & \textbf{Test} & \textbf{Result} \\
         \midrule
         1  & Boot with valid and with erased flash; the motor must stay disabled & \\
-        2  & Navigate to the PWM Control, PID Speed Control and PID Position menus; verify the inline and full-screen PID curves & \\
+        2  & Navigate to PWM Control and PID Control; verify the inline and full-screen PID curves & \\
         3  & For each value window: Up and Down, commit with Enter, cancel with Return, cancel by timeout & \\
         4  & Set a restart delay above \SI{32767}{\milli\second} and reboot; the value must persist & \\
         5  & Select the Disabled, STM32 and FPGA sources; check enable and direction & \\

@@ -44,14 +44,10 @@ static const Motor_Config_t default_motor_config = {
     .max_restart_attempts = 3,       // Maximum 3 restart attempts
     .motor_control_mode = MOTOR_CONTROL_MODE_PWM, // PWM control mode by default
     .pid_target_speed_percent = 50.0f, // 50% target speed
-    .motor_max_rpm = 3000.0f,        // 3000 RPM maximum speed
-    .speed_pid_kp = 0.05f,           // Default speed PID Kp
-    .speed_pid_ki = 0.01f,           // Default speed PID Ki
+    .motor_max_rpm = 130.0f,         // Output shaft (after 1:90 gearbox); ~136 RPM measured at 100 % duty
+    .speed_pid_kp = 0.8f,            // Default speed PID Kp (for the 130 RPM range)
+    .speed_pid_ki = 0.3f,            // Default speed PID Ki (for the 130 RPM range)
     .speed_pid_kd = 0.00f,           // Default speed PID Kd
-    .pid_target_revolutions = 1.0f,  // Default 1.0 revolution target distance
-    .pos_pid_kp = 40.0f,             // Default position PID Kp
-    .pos_pid_ki = 0.05f,             // Default position PID Ki
-    .pos_pid_kd = 15.0f,             // Default position PID Kd
     .checksum = 0                    // Will be calculated
 };
 
@@ -69,8 +65,6 @@ static const char *control_mode_name(uint8_t mode)
     switch (mode) {
         case MOTOR_CONTROL_MODE_PID_SPEED:
             return "PID Speed";
-        case MOTOR_CONTROL_MODE_PID_POSITION:
-            return "PID Position";
         case MOTOR_CONTROL_MODE_PWM:
         default:
             return "PWM";
@@ -105,10 +99,6 @@ static uint16_t motor_config_calculate_checksum(const Motor_Config_t *config)
     checksum = checksum_add_float(checksum, config->speed_pid_kp);
     checksum = checksum_add_float(checksum, config->speed_pid_ki);
     checksum = checksum_add_float(checksum, config->speed_pid_kd);
-    checksum = checksum_add_float(checksum, config->pid_target_revolutions);
-    checksum = checksum_add_float(checksum, config->pos_pid_kp);
-    checksum = checksum_add_float(checksum, config->pos_pid_ki);
-    checksum = checksum_add_float(checksum, config->pos_pid_kd);
     
     return checksum;
 }

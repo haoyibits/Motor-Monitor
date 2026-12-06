@@ -26,15 +26,48 @@ extern Encoder_HandleTypeDef motor_encoder;
 
 /* Closed-loop PID controller instances */
 static PID_Controller_t speed_pid;
-static PID_Controller_t position_pid;
 static PID_Trace_t motor_pid_trace;
-static int32_t position_start_count = 0;
 static uint8_t pid_initialized = 0U;
 static int8_t applied_direction = -1;
+/** @brief Ramped speed setpoint the speed PID actually tracks, in RPM. */
+static float speed_setpoint_rpm = 0.0f;
 
 #define SPEED_PID_INTEGRAL_LIMIT    10000.0f
-#define POSITION_PID_INTEGRAL_LIMIT 200.0f
-#define POSITION_PID_DEADBAND_REVS  0.01f
+/**
+ * @brief Maximum setpoint change per speed-loop update (100 ms), as a
+ *        percentage of motor_max_rpm.
+ *
+ * @details The speed loop follows a ramped setpoint instead of stepping
+ *          straight to the target: a large step would otherwise drive the duty
+ *          to 100 % on the first update, while back-EMF is still zero, and the
+ *          inrush current trips overcurrent protection. 5 % per 100 ms covers
+ *          the full speed range in 2 s, whatever motor_max_rpm is set to.
+ */
+#define SPEED_PID_RAMP_PERCENT_PER_UPDATE 5.0f
+
+/**
+ * @brief Move the ramped speed setpoint one step toward @p target_rpm.
+ * @param target_rpm Final speed target in RPM.
+ * @return The setpoint to use for this update.
+ */
+static float speed_setpoint_step(float target_rpm)
+{
+    const float step_rpm = motor_config.motor_max_rpm *
+                           (SPEED_PID_RAMP_PERCENT_PER_UPDATE / 100.0f);
+
+    if (speed_setpoint_rpm < target_rpm) {
+        speed_setpoint_rpm += step_rpm;
+        if (speed_setpoint_rpm > target_rpm) {
+            speed_setpoint_rpm = target_rpm;
+        }
+    } else if (speed_setpoint_rpm > target_rpm) {
+        speed_setpoint_rpm -= step_rpm;
+        if (speed_setpoint_rpm < target_rpm) {
+            speed_setpoint_rpm = target_rpm;
+        }
+    }
+    return speed_setpoint_rpm;
+}
 
 static void motor_pid_ensure_init(void)
 {
@@ -51,17 +84,6 @@ static void motor_pid_ensure_init(void)
     pid_controller_set_integral_limits(&speed_pid,
                                        -SPEED_PID_INTEGRAL_LIMIT,
                                        SPEED_PID_INTEGRAL_LIMIT);
-
-    pid_controller_init(&position_pid,
-                        motor_config.pos_pid_kp,
-                        motor_config.pos_pid_ki,
-                        motor_config.pos_pid_kd,
-                        -100.0f,
-                        100.0f);
-    pid_controller_set_integral_limits(&position_pid,
-                                       -POSITION_PID_INTEGRAL_LIMIT,
-                                       POSITION_PID_INTEGRAL_LIMIT);
-    pid_controller_set_deadband(&position_pid, POSITION_PID_DEADBAND_REVS);
     pid_trace_reset(&motor_pid_trace);
 
     pid_initialized = 1U;
@@ -187,7 +209,6 @@ void motor_emergency_shutdown(void)
 
     if (pid_initialized != 0U) {
         pid_controller_reset(&speed_pid);
-        pid_controller_reset(&position_pid);
     }
     
     motor_state_stop(&motor_monitor, CURRENT_RUNNING_THRESHOLD);
@@ -227,8 +248,8 @@ void motor_apply_config(void)
                      motor_config.pwm_frequency, initial_duty, 
                      source_str, motor_config.output_source);
     
-    /* Reset PID state and capture current encoder count as distance reference */
-    motor_pid_reset(motor_encoder.TotalCount);
+    /* Reset PID state and the setpoint ramp */
+    motor_pid_reset();
 
     /* Use unified PWM configuration function */
     motor_pwm_config(motor_config.pwm_frequency, initial_duty, motor_config.output_source);
@@ -398,7 +419,7 @@ void motor_set_pwm_duty(float duty_cycle)
     }
 }
 
-void motor_pid_reset(int32_t current_count)
+void motor_pid_reset(void)
 {
     motor_pid_ensure_init();
     pid_controller_set_gains(&speed_pid,
@@ -406,15 +427,8 @@ void motor_pid_reset(int32_t current_count)
                              motor_config.speed_pid_ki,
                              motor_config.speed_pid_kd);
     pid_controller_reset(&speed_pid);
-
-    pid_controller_set_gains(&position_pid,
-                             motor_config.pos_pid_kp,
-                             motor_config.pos_pid_ki,
-                             motor_config.pos_pid_kd);
-    pid_controller_reset(&position_pid);
+    speed_setpoint_rpm = 0.0f;
     pid_trace_reset(&motor_pid_trace);
-
-    position_start_count = current_count;
 }
 
 const PID_Trace_t *motor_pid_get_trace(void)
@@ -422,7 +436,7 @@ const PID_Trace_t *motor_pid_get_trace(void)
     return &motor_pid_trace;
 }
 
-void motor_pid_update(int32_t current_rpm, int32_t current_count)
+void motor_pid_update(int32_t current_rpm)
 {
     if ((motor_config.output_source == 0U) ||
         (motor_protection_state.protection_fault != 0U) ||
@@ -443,6 +457,7 @@ void motor_pid_update(int32_t current_rpm, int32_t current_count)
         float measured_rpm = fabsf((float)current_rpm);
         if (target_rpm <= 0.0f) {
             pid_controller_reset(&speed_pid);
+            speed_setpoint_rpm = 0.0f;
             motor_set_pwm_duty(0.0f);
             pid_trace_push(&motor_pid_trace, 0.0f, measured_rpm, 0.0f);
             return;
@@ -452,39 +467,9 @@ void motor_pid_update(int32_t current_rpm, int32_t current_count)
             motor_set_direction(motor_config.motor_direction);
         }
 
-        float duty = pid_controller_compute(&speed_pid, target_rpm, measured_rpm);
+        const float setpoint_rpm = speed_setpoint_step(target_rpm);
+        float duty = pid_controller_compute(&speed_pid, setpoint_rpm, measured_rpm);
         motor_set_pwm_duty(duty);
-        pid_trace_push(&motor_pid_trace, target_rpm, measured_rpm, duty);
-    } else if (motor_config.motor_control_mode == MOTOR_CONTROL_MODE_PID_POSITION) {
-        if (motor_encoder.CountsPerRevolution == 0U) {
-            return;
-        }
-
-        pid_controller_set_gains(&position_pid,
-                                 motor_config.pos_pid_kp,
-                                 motor_config.pos_pid_ki,
-                                 motor_config.pos_pid_kd);
-
-        float current_revs = (float)(current_count - position_start_count) /
-                             (float)motor_encoder.CountsPerRevolution;
-        float target_revs = (motor_config.motor_direction == 0U) ?
-                            motor_config.pid_target_revolutions :
-                            -motor_config.pid_target_revolutions;
-
-        float pid_out = pid_controller_compute(&position_pid, target_revs, current_revs);
-        if (pid_out > 0.0f) {
-            if (applied_direction != 0) {
-                motor_set_direction(0U);
-            }
-            motor_set_pwm_duty(pid_out);
-        } else if (pid_out < 0.0f) {
-            if (applied_direction != 1) {
-                motor_set_direction(1U);
-            }
-            motor_set_pwm_duty(-pid_out);
-        } else {
-            motor_set_pwm_duty(0.0f);
-        }
-        pid_trace_push(&motor_pid_trace, target_revs, current_revs, pid_out);
+        pid_trace_push(&motor_pid_trace, setpoint_rpm, measured_rpm, duty);
     }
 }

@@ -48,7 +48,11 @@ static friction than to remain spinning. In open-loop PWM mode, if the
 requested duty cycle is non-zero and below \SI{70}{\percent}, the firmware
 starts the motor at \SI{85}{\percent} and reduces the duty cycle to the
 requested value after a short delay. In closed-loop PID modes the boost is
-bypassed so that the controller ramps the duty cycle smoothly from zero.
+bypassed. Instead, the speed loop tracks a ramped setpoint that rises by at
+most \SI{5}{\percent} of $n_{\max}$ per \SI{100}{\milli\second} update, so the duty cycle grows
+from zero while the back-EMF builds up. Stepping straight to the final target
+would saturate the output at \SI{100}{\percent} on the first update, and the
+resulting stall-like inrush current would trip the overcurrent protection.
 
 \subsection{Speed Measurement}
 
@@ -77,11 +81,10 @@ far above the speed of a 1:90 gear motor.
 \label{sec:pid-control}
 
 In addition to open-loop PWM (\code{MOTOR\_CONTROL\_MODE\_PWM}), the firmware
-provides two closed-loop modes built on top of the quadrature encoder
-feedback: constant-speed control (\code{MOTOR\_CONTROL\_MODE\_PID\_SPEED}) and
-fixed-distance, or angular-position, control
-(\code{MOTOR\_CONTROL\_MODE\_PID\_POSITION}). Both modes share a
-hardware-independent positional PID controller module
+provides a closed-loop constant-speed mode
+(\code{MOTOR\_CONTROL\_MODE\_PID\_SPEED}) built on top of the quadrature
+encoder feedback. It uses a hardware-independent positional PID controller
+module
 (\code{pid\_controller.c}) executed every \SI{100}{\milli\second} inside the
 encoder task.
 
@@ -96,8 +99,11 @@ $e[k] = r[k] - y[k]$ and produces the control output
 \end{equation}
 saturated to $[u_{\min}, u_{\max}]$. On the first step after a reset, the
 derivative term is forced to zero to prevent an initial derivative kick.
-Clamping the cumulative error $I[k]$ provides anti-windup protection whenever
-the PWM output saturates. Figure~\ref{fig:pid-loop} illustrates the closed-loop
+The clamp on $I[k]$ only bounds the integral. Anti-windup comes from
+conditional integration: when the unsaturated output exceeds $u_{\max}$ with
+$e[k] > 0$, or falls below $u_{\min}$ with $e[k] < 0$, $I[k]$ keeps its
+previous value, so the integral cannot hold the output at the limit after the
+error has shrunk. Figure~\ref{fig:pid-loop} illustrates the closed-loop
 signal flow.
 
 \begin{figure}[H]
@@ -139,29 +145,15 @@ the FPGA is selected.
 
 \paragraph{Constant-speed mode.} The target speed in revolutions per minute is
 computed from the menu percentage as
-$r_\mathrm{rpm} = n_{\max} \cdot p_\mathrm{target} / 100$. The feedback is the
+$r_\mathrm{rpm} = n_{\max} \cdot p_\mathrm{target} / 100$, where
+$n_{\max} = \SI{130}{rpm}$ is the output-shaft speed after the 1:90 gearbox,
+kept slightly below the \SI{136}{rpm} measured at \SI{100}{\percent} duty so
+that every target in the menu range is reachable. The feedback is the
 magnitude of the encoder speed $|n|$ so that the speed loop regulates
 consistently for both clockwise and counter-clockwise selections. The output is
 clamped to \SIrange{0}{100}{\percent} duty cycle. When the target speed is set
 to zero, the integrator is cleared and the duty cycle is driven to
 \SI{0}{\percent}.
-
-\paragraph{Fixed-distance (position) mode.} When the controller enters position
-mode or a new target distance is confirmed, the current accumulated encoder
-count $C_0$ is captured as the origin. At every control step the relative
-angular displacement in revolutions is
-\begin{equation}
-    \theta[k] = \frac{C[k] - C_0}{N_\mathrm{rev}} ,
-    \qquad
-    N_\mathrm{rev} = \num{4680} ,
-\end{equation}
-with the target signed according to the selected direction ($\pm\theta_\mathrm{target}$).
-The position PID output is bidirectional in \SIrange{-100}{100}{\percent}: its
-sign selects the H-bridge direction pins (\code{AIN1}/\code{AIN2}) to correct
-overshoot automatically, while its magnitude sets the PWM duty cycle. A
-deadband of $\pm\SI{0.01}{rev}$ (about \num{47} encoder counts, or
-\SI{3.6}{\degree}) pauses integration and commands \SI{0}{\percent} duty once
-the shaft settles on target, avoiding steady-state hunting.
 
 \begin{table}[H]
     \centering
@@ -170,11 +162,10 @@ the shaft settles on target, avoiding steady-state hunting.
         \toprule
         \textbf{Mode} & \textbf{Default $K_p$} & \textbf{Default $K_i$} & \textbf{Default $K_d$} & \textbf{Output limit} & \textbf{Integral limit} & \textbf{Deadband} \\
         \midrule
-        PID Speed    & \num{0.05}  & \num{0.01} & \num{0.00}  & \SIrange{0}{100}{\percent}    & $\pm\num{10000}$ & \num{0} \\
-        PID Position & \num{40.0}  & \num{0.05} & \num{15.0}  & \SIrange{-100}{100}{\percent} & $\pm\num{200}$   & \SI{0.01}{rev} \\
+        PID Speed    & \num{0.8}   & \num{0.3}  & \num{0.00}  & \SIrange{0}{100}{\percent}    & $\pm\num{10000}$ & \num{0} \\
         \bottomrule
     \end{tabular}
-    \caption{Default parameters and limits of the speed and position PID controllers.}
+    \caption{Default parameters and limits of the speed PID controller.}
     \label{tab:pid-defaults}
 \end{table}
 

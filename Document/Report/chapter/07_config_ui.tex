@@ -63,14 +63,14 @@ the system. All errors are propagated to the caller.
 
 \subsection{Configuration Record}
 
-The configuration is a single C structure of \num{60} bytes stored at
+The configuration is a single C structure of \num{44} bytes stored at
 address~0 of the flash, fitting well within a single \num{256}-byte page. It
 contains the PWM frequency and duty cycle, the output source, the direction,
 the protection settings (enable, automatic restart, restart delay, maximum
-attempts), the control mode (open-loop PWM, PID speed or PID position), the
-speed and position PID gains ($K_p$, $K_i$, $K_d$) and setpoints (target speed
-percentage, maximum speed and target revolutions), and two integrity fields: a
-magic number (\code{0xA5B6}) at the beginning and a \num{16}-bit checksum at
+attempts), the control mode (open-loop PWM or PID speed), the
+speed PID gains ($K_p$, $K_i$, $K_d$), the target speed percentage and the
+maximum speed, and two integrity fields: a
+magic number (\code{0xA5B8}) at the beginning and a \num{16}-bit checksum at
 the end.
 
 At start-up the firmware first reads the JEDEC identifier to check that the
@@ -131,8 +131,7 @@ tiles and the lower levels as lists.
         \quad Motor Settings \\
         \quad\quad Output Source: Disabled / STM32 / FPGA \\
         \quad\quad PWM Control: PWM Frequency, PWM Duty, Motor Direction \\
-        \quad\quad PID Speed Control: PID Curve, Target Speed \%, Speed $K_p$/$K_i$/$K_d$, Motor Direction \\
-        \quad\quad PID Position: PID Curve, Target Revs, Pos $K_p$/$K_i$/$K_d$, Motor Direction \\
+        \quad\quad PID Control: PID Curve, Target Speed \%, Speed $K_p$/$K_i$/$K_d$, Motor Direction \\
         \quad Overcurrent Protection \\
         \quad\quad Protection Enable, Auto Restart, Restart Delay, Max Attempts \\
         \quad Device Info \\
@@ -148,20 +147,23 @@ stored configuration and what is displayed --- for example hertz and
 kilohertz --- and forwards commit and cancel to the transaction described
 above. Protection events appear as popups on top of the current page.
 
-\paragraph{Real-time PID curve display.} Both PID menus render a live response
+\paragraph{Real-time PID curve display.} The PID Control menu renders a live response
 curve on the OLED without modifying the vendored menu engine, using its
 auxiliary-drawing hook (\code{General\_ShowAuxiliaryFunction}). On every
 \SI{100}{\milli\second} PID step, the motor service appends the triplet
 $(\text{target}, \text{measured}, \text{output})$ to a \num{64}-sample ring
 buffer (\SI{6.4}{\second} of rolling history) exposed through a read-only
-accessor. The plotting widget automatically scales the vertical axis with a
-\SI{10}{\percent} margin and a mode-dependent minimum span (\SI{100}{rpm} for
-speed, \SI{0.5}{rev} for position), prints a single-line telemetry header
-(\code{T}, \code{M}, \code{O}), draws the target setpoint as a dotted reference
-line, and plots the measured encoder trajectory as a solid polyline. Two
-layouts are provided: an inline split-screen plot occupying the lower
-\num{35}~pixels of the \emph{PID Speed Control} and \emph{PID Position} pages
+accessor. The plotting widget zooms the vertical axis to the samples in the
+window, with a \SI{10}{\percent} margin and a small mode-dependent minimum span
+(\SI{10}{rpm}), so that the small speed
+changes caused by small duty adjustments remain visible; the current zoom range
+is printed as Y-axis labels. A single-line header shows measured/target value
+and the commanded duty, the setpoint is drawn as a dashed line, the measured
+encoder trajectory as a solid polyline, and a vertical bar to the right of the
+plot is filled to the current duty cycle. Two layouts are provided: an inline
+split-screen plot occupying the lower
+\num{35}~pixels of the \emph{PID Control} page
 so the user can observe the step response while tuning gains, and a dedicated
-\emph{PID Curve} sub-page that expands the plot to \num{52}~pixels in height.
+\emph{PID Curve} sub-page that gives the plot the whole $128 \times 64$ screen.
 
 \todo[Add photographs of the main menu, an edit window, the live PID curve and a fault popup]
