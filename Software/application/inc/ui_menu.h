@@ -28,7 +28,7 @@ MaxRestartDecisionMenuItems[],AboutOLED_UIMenuItems[],DrawMenuItems[],MoreMenuIt
 Font16MenuItems[] ,Font20MenuItems[],LongMenuItems[],SpringMenuItems[],LongListMenuItems[],SmallAreaMenuItems[];
 
 /* Forward declarations of the menu pages defined in ui_menu.c */
-extern MenuPage MainMenuPage,MotorMenuPage,PWMControlMenuPage,PIDControlMenuPage,PIDSpeedCurvePage,OutputSourceMenuPage,MotorDirectionMenuPage,PIDDirectionMenuPage,ProtectionMenuPage,DeviceInfoMenuPage,
+extern MenuPage MainMenuPage,MotorMenuPage,PWMControlMenuPage,PIDControlMenuPage,PIDSpeedCurvePage,OutputSourceMenuPage,PIDOutputSourceMenuPage,MotorDirectionMenuPage,PIDDirectionMenuPage,ProtectionMenuPage,DeviceInfoMenuPage,
 MaxRestartDecisionMenuPage,AboutOLED_UIMenuPage,DrawMenuPage,MoreMenuPage,Font8MenuPage,Font12MenuPage,Font16MenuPage,
 Font20MenuPage,LongMenuPage,SpringMenuPage,LongListMenuPage,SmallAreaMenuPage;
 
@@ -44,12 +44,13 @@ void ProtectionSaveCallback(void);
 
 /**
  * @brief Output source selection callbacks (menu item action for each choice).
- * @details Set PWM output source to Disabled / STM32 (internal PID) / FPGA
- *          respectively and commit the change immediately.
+ * @details Set the PWM output to Off / STM32 only / FPGA only / Auto (both at
+ *          once, the board jumper selects) and commit the change immediately.
  */
 void SetOutputSourceDisabled(void);
 void SetOutputSourceSTM32(void);
 void SetOutputSourceFPGA(void);
+void SetOutputSourceAuto(void);
 
 /**
  * @brief Motor direction selection callbacks (menu item action for each choice).

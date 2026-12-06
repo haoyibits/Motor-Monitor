@@ -34,7 +34,7 @@ DriverStatus encoder_init(Encoder_HandleTypeDef *handle,
     handle->CountsPerRevolution = init->CountsPerRevolution;
     handle->TotalCount = 0;
     handle->LastCount = 0;
-    handle->Speed = 0;
+    handle->Speed = 0.0f;
     handle->LastTimeMs = 0;
     handle->CounterPeriod = (uint32_t)init->MaxCount + 1U;
     handle->LastHardwareCount = 0U;
@@ -144,7 +144,7 @@ void encoder_reset_count(Encoder_HandleTypeDef *handle)
     handle->LastCount = 0;
     handle->LastHardwareCount = 0U;
     handle->LastDirection = 0;
-    handle->Speed = 0;
+    handle->Speed = 0.0f;
     handle->LastTimeMs = 0U;
 }
 
@@ -162,11 +162,11 @@ int8_t encoder_get_direction(Encoder_HandleTypeDef *handle)
 /**
  * @brief Calculate speed in RPM with direction-aware calculation
  */
-int32_t encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t current_time_ms)
+float encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t current_time_ms)
 {
     if ((handle == NULL) || (handle->TIMx == NULL) ||
         (handle->CountsPerRevolution == 0U) ||
-        (handle->CounterPeriod < 2U)) return 0;
+        (handle->CounterPeriod < 2U)) return 0.0f;
 
     uint16_t hardware_count = (uint16_t)handle->TIMx->CNT;
     
@@ -174,7 +174,7 @@ int32_t encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t curr
     if (handle->LastTimeMs == 0) {
         handle->LastTimeMs = current_time_ms;
         handle->LastHardwareCount = hardware_count;
-        return 0; // Return 0 on first call since we need time difference
+        return 0.0f; // Return 0 on first call since we need time difference
     }
     
     // Calculate time difference
@@ -198,9 +198,10 @@ int32_t encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t curr
     handle->TotalCount += motor_delta;
     handle->LastDirection = (motor_delta > 0) ? 1 :
                             ((motor_delta < 0) ? -1 : 0);
-    handle->Speed = (int32_t)((int64_t)motor_delta * 60000L /
-                              ((int64_t)handle->CountsPerRevolution *
-                               time_diff_ms));
+    /* Float division keeps the sub-rpm resolution that integer division
+     * would truncate away (always toward zero, biasing the reading low). */
+    handle->Speed = ((float)motor_delta * 60000.0f) /
+                    ((float)handle->CountsPerRevolution * (float)time_diff_ms);
     
     // Update for next calculation
     handle->LastCount = handle->TotalCount;

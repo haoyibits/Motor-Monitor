@@ -55,10 +55,16 @@ extern "C" {
 
 /*******************关于长按按键的宏******************/
 #define IF_START_UP_AND_DOWN_LONG_PRESS    (true)   //是否开启上按键与下按键的长按功能
-#define PRESS_TIME                      (0.8)    //按下按键视为长按的时间（单位秒）
-#define CONTINUE_PRESS_TIME             (2)    //在长按0.8秒之后继续长按的时间（单位秒）
-#define PRESS_MOVE_SPEED                (10)      //长按按键之后选项滚动的速度，1为最快，数字越大越慢。
-#define CONTINUE_PRESS_MOVE_SPEED       (1)      //长按按键之后继续长按CONTINUE_PRESS_TIME秒后选项滚动的速度，1为最快，数字越大越慢。
+/* Long-press auto-repeat for Up/Down. The UI is serviced every 20 ms, so the
+ * *_MOVE_SPEED values count 20 ms ticks between repeats:
+ *   hold 0.5 s          -> repeat every 100 ms (10 steps/s)
+ *   hold 0.5 s + 1.5 s  -> repeat every  40 ms (25 steps/s)
+ * (Previously 0.8 s / 200 ms, then 20 ms = 50 steps/s, too fast to stop on
+ * the wanted value.) */
+#define PRESS_TIME                      (0.5)    //按下按键视为长按的时间（单位秒）
+#define CONTINUE_PRESS_TIME             (1.5)    //在长按PRESS_TIME之后继续长按的时间（单位秒）
+#define PRESS_MOVE_SPEED                (5)      //长按按键之后选项滚动的速度，1为最快，数字越大越慢。
+#define CONTINUE_PRESS_MOVE_SPEED       (2)      //长按按键之后继续长按CONTINUE_PRESS_TIME秒后选项滚动的速度，1为最快，数字越大越慢。
 /*******************关于窗口文字与数据之间距离的宏******************/
 #define WINDOW_DATA_TEXT_DISTANCE           (4)
 
@@ -251,6 +257,10 @@ typedef struct MenuWindow{
 
 	float* Prob_Data_Float;										//[进度条属性]窗口数据指针(浮点类型)【二选一】
 	int32_t* Prob_Data_Int;										//[进度条属性]窗口数据指针(32-bit integer)【二选一】
+	/* Optional printf format for the window value (long for Prob_Data_Int,
+	 * double for Prob_Data_Float), e.g. "%.1fkHz". NULL keeps the defaults
+	 * "%ld" / "%5.2f". */
+	const char* Prob_DataFormat;
 	float Prob_DataStep;									//[进度条属性]窗口数据步长
 	float Prob_MinData;									//[进度条属性]窗口数据的最小值
 	float Prob_MaxData;									//[进度条属性]窗口数据的最大值
@@ -302,6 +312,10 @@ typedef struct MenuItem {
     bool* List_BoolRadioBox;
 		int32_t* List_IntBox;
 		float* List_FloatBox;
+    /* Optional printf format for List_IntBox (receives a long) or
+     * List_FloatBox (receives a double), e.g. "%ldms" or "%.0f%%".
+     * NULL keeps the defaults "%ld" / "%.2f". */
+    const char* List_ValueFormat;
     const uint8_t* Tiles_Icon;
 		const uint8_t (*Tiles_GifIcon)[128];
 

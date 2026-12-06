@@ -27,7 +27,7 @@ through CTest. Table~\ref{tab:host-tests} lists them; all four pass.
         refusal of a frequency or duty cycle out of range \\
         \code{test\_encoder} &
         Encoder driver: counter wrap-around in both directions, accumulated
-        position, speed in rpm, direction equal to zero without movement \\
+        position, fractional speed in rpm, direction equal to zero without movement \\
         \code{test\_pid\_controller} &
         Positional PID controller: exact P+I+D formula, output saturation and
         integral anti-windup, deadband and reset behaviour, closed-loop speed
@@ -117,7 +117,7 @@ on the board with the checklist of Table~\ref{tab:checklist}.
         2  & Navigate to PWM Control and PID Control; verify the inline and full-screen PID curves & \\
         3  & For each value window: Up and Down, commit with Enter, cancel with Return, cancel by timeout & \\
         4  & Set a restart delay above \SI{32767}{\milli\second} and reboot; the value must persist & \\
-        5  & Select the Disabled, STM32 and FPGA sources; check enable and direction & \\
+        5  & Select the Off, Auto, STM32 and FPGA outputs; check enable and direction & \\
         6  & Cause an overcurrent; check the fault, restart and maximum-attempts notifications & \\
         7  & Hold each button; check debounce, repeat rate and responsiveness & \\
         8  & Disconnect the display and the flash separately; the system must start and stay responsive & \\

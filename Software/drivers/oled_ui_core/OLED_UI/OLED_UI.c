@@ -21,6 +21,41 @@ bool OLED_UI_ShowFps = false;										//全局布尔型数据，用于控制是
 int32_t OLED_UI_Brightness = 100;									//全局变量，存储当前屏幕亮度
 OLED_UI_WindowSustainCounter OLED_SustainCounter = {0,false};		//用于存储窗口持续时间的结构体
 static bool WindowResultHandled = false;
+
+/**
+ * @brief Format a list item's IntBox/FloatBox value with its optional format.
+ * @return true if the item has a value box (and @p buf was written).
+ */
+static bool FormatListItemValue(const MenuItem *item, char *buf, size_t size)
+{
+	if (item->List_IntBox != NULL) {
+		snprintf(buf, size, (item->List_ValueFormat != NULL) ? item->List_ValueFormat : "%ld",
+		         (long)*item->List_IntBox);
+		return true;
+	}
+	if (item->List_FloatBox != NULL) {
+		snprintf(buf, size, (item->List_ValueFormat != NULL) ? item->List_ValueFormat : "%.2f",
+		         (double)*item->List_FloatBox);
+		return true;
+	}
+	return false;
+}
+
+/**
+ * @brief Format a window's value with its optional Prob_DataFormat.
+ */
+static void FormatWindowValue(const MenuWindow *window, char *buf, size_t size)
+{
+	if (window->Prob_Data_Int != NULL) {
+		snprintf(buf, size, (window->Prob_DataFormat != NULL) ? window->Prob_DataFormat : "%ld",
+		         (long)*window->Prob_Data_Int);
+	} else if (window->Prob_Data_Float != NULL) {
+		snprintf(buf, size, (window->Prob_DataFormat != NULL) ? window->Prob_DataFormat : "%5.2f",
+		         (double)*window->Prob_Data_Float);
+	} else {
+		buf[0] = '\0';
+	}
+}
 int tmpi=0;                                                       	//Gif动画缓速播放temp值
 
 /***********************************************************************************************/
@@ -594,43 +629,23 @@ void OLED_DrawWindow(void){
 		//如果进度条数据不为空，则说明用户设置了进度条，则显示进度条
 		//如果数据指针不为空
 		if(DataStyle != WINDOW_DATA_STYLE_NONE ){
-			//如果数据类型为int16_t
-			if (DataStyle == WINDOW_DATA_STYLE_INT)
-			{
-				//计算字符串被限制的最大宽度
-				MaxLength = OLED_UI_Window.CurrentArea.Width - 2*CurrentWindow->Text_FontSideDistance - CalcStringWidth(ChineseFont,ASCIIFont,"%ld",(long)*CurrentWindow->Prob_Data_Int)- WINDOW_DATA_TEXT_DISTANCE;
-				//计算数据所占的宽度
-				DataLength = CalcStringWidth(ChineseFont,ASCIIFont,"%ld",(long)*CurrentWindow->Prob_Data_Int);
-				//显示数据
-				OLED_PrintfMixArea(
-					//区域限制
-					OLED_UI_Window.CurrentArea.X,
-					OLED_UI_Window.CurrentArea.Y,
-					OLED_UI_Window.CurrentArea.Width,
-					OLED_UI_Window.CurrentArea.Height,
-					OLED_UI_Window.CurrentArea.X + CurrentWindow->General_Width - 1 - CurrentWindow->Text_FontSideDistance - DataLength,
-					OLED_UI_Window.CurrentArea.Y + CurrentWindow->Text_FontTopDistance,
-					ChineseFont,ASCIIFont,
-					"%ld",(long)*CurrentWindow->Prob_Data_Int);
-
-			}else{//否则默认认为是浮点型数据
-			
-				//计算字符串被限制的最大宽度
-				MaxLength = OLED_UI_Window.CurrentArea.Width - 2*CurrentWindow->Text_FontSideDistance - CalcStringWidth(ChineseFont,	ASCIIFont,	"%5.2f",*CurrentWindow->Prob_Data_Float) - WINDOW_DATA_TEXT_DISTANCE;
-				//计算数据所占的宽度
-				DataLength = CalcStringWidth(ChineseFont,ASCIIFont,"%5.2f",*CurrentWindow->Prob_Data_Float);
-				//显示数据
-				OLED_PrintfMixArea(
-					//区域限制
-					OLED_UI_Window.CurrentArea.X,
-					OLED_UI_Window.CurrentArea.Y,
-					OLED_UI_Window.CurrentArea.Width,
-					OLED_UI_Window.CurrentArea.Height,
-					OLED_UI_Window.CurrentArea.X + CurrentWindow->General_Width - 1 - CurrentWindow->Text_FontSideDistance - DataLength,
-					OLED_UI_Window.CurrentArea.Y + CurrentWindow->Text_FontTopDistance,
-					ChineseFont,ASCIIFont,
-					"%5.2f",*CurrentWindow->Prob_Data_Float);
-			}
+			char DataText[24];
+			FormatWindowValue(CurrentWindow, DataText, sizeof(DataText));
+			//计算数据所占的宽度
+			DataLength = CalcStringWidth(ChineseFont,ASCIIFont,"%s",DataText);
+			//计算字符串被限制的最大宽度
+			MaxLength = OLED_UI_Window.CurrentArea.Width - 2*CurrentWindow->Text_FontSideDistance - DataLength - WINDOW_DATA_TEXT_DISTANCE;
+			//显示数据
+			OLED_PrintfMixArea(
+				//区域限制
+				OLED_UI_Window.CurrentArea.X,
+				OLED_UI_Window.CurrentArea.Y,
+				OLED_UI_Window.CurrentArea.Width,
+				OLED_UI_Window.CurrentArea.Height,
+				OLED_UI_Window.CurrentArea.X + CurrentWindow->General_Width - 1 - CurrentWindow->Text_FontSideDistance - DataLength,
+				OLED_UI_Window.CurrentArea.Y + CurrentWindow->Text_FontTopDistance,
+				ChineseFont,ASCIIFont,
+				"%s",DataText);
 			
 
 			//显示进度条（外框）
@@ -755,20 +770,16 @@ void SetTargetCursor(void){
 		if(CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID].List_BoolRadioBox != NULL){
 				RadioCompensationWidth = (GetOLED_Font(CurrentMenuPage->General_FontSize,CHINESE) + 2);
 		}
-		else if(CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID].List_IntBox != NULL){
-				char IntBoxValue[12]; // Stores a signed 32-bit value and terminator
-				// 将IntBox的值转换为字符串
-				snprintf(IntBoxValue, sizeof(IntBoxValue), "%ld", (long)*CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID].List_IntBox);
-				RadioCompensationWidth = (GetOLED_Font(CurrentMenuPage->General_FontSize,CHINESE) + (strlen(IntBoxValue) * 4));
-		}
-		else if(CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID].List_FloatBox != NULL){
-				char FloatBoxValue[6]; // 用于存储IntBox的值转换后的字符串
-				// 将IntBox的值转换为字符串
-				sprintf(FloatBoxValue, "%.2f", *CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID].List_FloatBox);
-				RadioCompensationWidth = (GetOLED_Font(CurrentMenuPage->General_FontSize,CHINESE) + (strlen(FloatBoxValue) * 4));
-		}
-		else{
-			RadioCompensationWidth = 0;
+		else {
+				char BoxValue[24];
+				if (FormatListItemValue(&CurrentMenuPage->General_MenuItems[CurrentMenuPage->_ActiveMenuID], BoxValue, sizeof(BoxValue))) {
+					/* Keep the cursor clear of the right-aligned value (see the list renderer) */
+					RadioCompensationWidth = (int8_t)(CalcStringWidth(GetOLED_Font(CurrentMenuPage->General_FontSize,CHINESE),
+					                                                  GetOLED_Font(CurrentMenuPage->General_FontSize,ASCII),
+					                                                  "%s", BoxValue) + 4);
+				} else {
+					RadioCompensationWidth = 0;
+				}
 		}
 		OLED_UI_Cursor.TargetArea.Width = 
 		fmin((float)CalcStringWidth(
@@ -962,49 +973,25 @@ void PrintMenuElements(void){
 							   //打印文字的内容
 							   RadioBoxSymb);
 			}	
-			// 如果需要显示IntBox的值(即IntBox不为空)
-			else if(page->General_MenuItems[i].List_IntBox != NULL){
-				char IntBoxValue[12]; // Stores a signed 32-bit value and terminator
-				// 将IntBox的值转换为字符串
-				snprintf(IntBoxValue, sizeof(IntBoxValue), "%ld", (long)*page->General_MenuItems[i].List_IntBox);
-				
-				RadioCompensationWidth = (ChineseFont + (strlen(IntBoxValue) * 4));
-							
-					// 在限制的区域内打印IntBox的值
-				OLED_PrintfMixArea(
-						TempTargetArea.CurrentArea.X, // 光标的起始x坐标加入行前缀宽度
-						TempTargetArea.CurrentArea.Y,
-						TempTargetArea.CurrentArea.Width - 6,
-						TempTargetArea.CurrentArea.Height,
-						CursorPoint.X + TempTargetArea.CurrentArea.Width - RadioCompensationWidth -9, // 打印文字的坐标
-						CursorPoint.Y,
-						ChineseFont, ASCIIFont, // 打印文字的大小
-						IntBoxValue // 打印IntBox的值
-				);
-			}
-			// 如果需要显示FloatBox的值(即FloatBox不为空)
-			else if (page->General_MenuItems[i].List_FloatBox != NULL) {
-					char FloatBoxValue[5]; // 用于存储FloatBox的值转换后的字符串
-					// 将FloatBox的值转换为字符串，保留两位小数
-					sprintf(FloatBoxValue, "%.2f", *page->General_MenuItems[i].List_FloatBox);
-
-					// 计算补偿宽度
-					RadioCompensationWidth = (ChineseFont + (strlen(FloatBoxValue) * 4));
-
-					// 在限制的区域内打印FloatBox的值
+			// IntBox / FloatBox value, right-aligned in front of the scroll bar
+			else {
+				char BoxValue[24];
+				if (FormatListItemValue(&page->General_MenuItems[i], BoxValue, sizeof(BoxValue))) {
+					const int16_t ValueWidth = CalcStringWidth(ChineseFont, ASCIIFont, "%s", BoxValue);
+					RadioCompensationWidth = (int8_t)(ValueWidth + 4);
 					OLED_PrintfMixArea(
-							TempTargetArea.CurrentArea.X, // 光标的起始x坐标加入行前缀宽度
+							TempTargetArea.CurrentArea.X,
 							TempTargetArea.CurrentArea.Y,
 							TempTargetArea.CurrentArea.Width - 6,
 							TempTargetArea.CurrentArea.Height,
-							CursorPoint.X + TempTargetArea.CurrentArea.Width - RadioCompensationWidth - 9, // 打印文字的坐标
+							TempTargetArea.CurrentArea.X + TempTargetArea.CurrentArea.Width - 8 - ValueWidth,
 							CursorPoint.Y,
-							ChineseFont, ASCIIFont, // 打印文字的大小
-							FloatBoxValue // 打印FloatBox的值
+							ChineseFont, ASCIIFont,
+							"%s", BoxValue
 					);
-			}
-			else{
+				} else {
 					RadioCompensationWidth = 0;
+				}
 			}
 			
 

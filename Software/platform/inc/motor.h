@@ -22,6 +22,12 @@
 #define MOTOR_CONTROL_MODE_PWM          0U
 #define MOTOR_CONTROL_MODE_PID_SPEED    1U
 
+/* PWM output sources (Motor_Config_t.output_source) */
+#define MOTOR_OUTPUT_DISABLED           0U  /**< Motor off */
+#define MOTOR_OUTPUT_STM32              1U  /**< TIM3_CH1 on PB4 only */
+#define MOTOR_OUTPUT_FPGA               2U  /**< FPGA over UART only */
+#define MOTOR_OUTPUT_AUTO               3U  /**< Both at once; the jumper selects */
+
 /**
  * @brief Motor parameter configuration structure for SPI Flash storage
  * 
@@ -32,7 +38,7 @@ typedef struct {
     uint16_t magic_number;           // Magic number for data validation (0xA5B8)
     float pwm_frequency;             // PWM frequency in Hz
     float pwm_duty_cycle;            // PWM duty cycle (0-100%)
-    uint8_t output_source;           // Output source: 0=disabled, 1=STM32, 2=FPGA
+    uint8_t output_source;           // Output source: 0=disabled, 1=STM32, 2=FPGA, 3=auto (both)
     uint8_t overcurrent_protection;  // Overcurrent protection enable: 0=disabled, 1=enabled
     uint8_t motor_direction;         // Motor direction: 0=CW, 1=CCW
     uint8_t auto_restart_enable;     // Auto restart after overcurrent: 0=disabled, 1=enabled
@@ -190,11 +196,12 @@ void motor_protection_init(void);
  * 
  * @param frequency PWM frequency in Hz
  * @param duty_cycle PWM duty cycle in percentage (0-100)
- * @param output_source Output source selection (0=disabled, 1=STM32, 2=FPGA)
+ * @param output_source Output source selection (0=disabled, 1=STM32, 2=FPGA, 3=auto)
  * 
  * @details Handles PWM configuration based on output source:
  *          - STM32: Configures TIM3_CH1 on PB4 for PWM output
  *          - FPGA: Sends PWM parameters via UART
+ *          - Auto: Both of the above; the board jumper picks the one in use
  *          - Disabled: Stops PWM output
  */
 void motor_pwm_config(float frequency, float duty_cycle, uint8_t output_source);
@@ -212,11 +219,15 @@ void motor_set_pwm_duty(float duty_cycle);
 void motor_pid_reset(void);
 
 /**
- * @brief Run one closed-loop speed PID update step
+ * @brief Run one control update step (called every encoder period, 100 ms)
+ *
+ * @details PID speed mode: one closed-loop step on the ramped setpoint.
+ *          PWM mode: ramps the applied duty toward the requested duty (soft
+ *          start); lower requests apply immediately.
  *
  * @param current_rpm Latest measured motor speed in RPM
  */
-void motor_pid_update(int32_t current_rpm);
+void motor_control_update(float current_rpm);
 
 /**
  * @brief Get read-only access to the recorded PID curve trace buffer

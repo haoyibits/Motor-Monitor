@@ -20,6 +20,7 @@
 #include "SEGGER_RTT.h"
 
 #include <math.h>
+#include <stdbool.h>
 
 /* External motor encoder handle - defined in event.c */
 extern Encoder_HandleTypeDef motor_encoder;
@@ -44,6 +45,22 @@ static float speed_setpoint_rpm = 0.0f;
  *          the full speed range in 2 s, whatever motor_max_rpm is set to.
  */
 #define SPEED_PID_RAMP_PERCENT_PER_UPDATE 5.0f
+/** Open-loop PWM soft start: the applied duty rises by at most this many
+ *  percentage points per control update (100 ms), so 0 -> 100 % takes 1 s,
+ *  well inside the 2 s startup current window. Decreases apply immediately. */
+#define PWM_RAMP_PERCENT_PER_UPDATE 10.0f
+/** Live reversal: below this speed the direction pins are swapped */
+#define DIRECTION_REVERSE_STOP_RPM   3.0f
+/** Live reversal: swap anyway after this long (e.g. encoder not connected) */
+#define DIRECTION_REVERSE_TIMEOUT_MS 1500U
+/** Non-zero while a live direction change waits for the motor to slow down */
+static uint8_t direction_reversing = 0U;
+/** Timestamp at which the current live direction change started */
+static uint32_t direction_reverse_start_ms = 0U;
+/** Duty currently applied in open-loop PWM mode (ramps toward pwm_duty_cycle) */
+static float pwm_applied_duty = 0.0f;
+/** Output source the PWM ramp state belongs to; a change restarts from 0 % */
+static uint8_t pwm_applied_source = 0U;
 
 /**
  * @brief Move the ramped speed setpoint one step toward @p target_rpm.
@@ -127,6 +144,7 @@ void motor_init(void)
     gpio_init(MOTOR_P_PORT, MOTOR_P_PIN, GPIO_MODE_OUTPUT, GPIO_OTYPE_PP, GPIO_SPEED_MED, GPIO_NOPULL);        // Motor P control
     gpio_init(MOTOR_M_PORT, MOTOR_M_PIN, GPIO_MODE_OUTPUT, GPIO_OTYPE_PP, GPIO_SPEED_MED, GPIO_NOPULL);        // Motor M control
     gpio_init(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, GPIO_MODE_OUTPUT, GPIO_OTYPE_PP, GPIO_SPEED_MED, GPIO_NOPULL); // Motor enable
+    gpio_init(MOTOR_PWM_PORT, MOTOR_PWM_PIN, GPIO_MODE_INPUT, GPIO_OTYPE_PP, GPIO_SPEED_LOW, GPIO_PULLDOWN);       // PWM pin idle low until a source is applied
 
     /* Configure motor pin initial states - motor should start in STOPPED state */
     gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 0);    // Initially disable motor for safety
@@ -206,6 +224,8 @@ void motor_emergency_shutdown(void)
     gpio_write(MOTOR_P_PORT, MOTOR_P_PIN, 0);            /* Stop both directions */
     gpio_write(MOTOR_M_PORT, MOTOR_M_PIN, 0);
     applied_direction = -1;
+    pwm_applied_duty = 0.0f;
+    direction_reversing = 0U;
 
     if (pid_initialized != 0U) {
         pid_controller_reset(&speed_pid);
@@ -238,10 +258,22 @@ void motor_current_state_update(void)
  */
 void motor_apply_config(void)
 {
-    const char* source_str = (motor_config.output_source == 0) ? "Disabled" :
-                            (motor_config.output_source == 1) ? "STM32" : "FPGA";
-    float initial_duty = (motor_config.motor_control_mode == MOTOR_CONTROL_MODE_PWM) ?
-                         motor_config.pwm_duty_cycle : 0.0f;
+    static const char *const source_names[] = {"Disabled", "STM32", "FPGA", "Auto"};
+    const char *source_str = (motor_config.output_source <= MOTOR_OUTPUT_AUTO) ?
+                             source_names[motor_config.output_source] : "Invalid";
+    /* Never jump to the requested duty: start from what is already applied
+     * (0 % after a stop, a fault or a source change) and let
+     * motor_control_update() ramp the rest. A lower request applies at once. */
+    if ((motor_config.motor_control_mode != MOTOR_CONTROL_MODE_PWM) ||
+        (motor_config.output_source != pwm_applied_source) ||
+        (motor_monitor.state == MOTOR_STATE_STOPPED)) {
+        pwm_applied_duty = 0.0f;
+    }
+    if (pwm_applied_duty > motor_config.pwm_duty_cycle) {
+        pwm_applied_duty = motor_config.pwm_duty_cycle;
+    }
+    pwm_applied_source = motor_config.output_source;
+    float initial_duty = pwm_applied_duty;
 
     SEGGER_RTT_printf(0, "Applying motor config: Mode=%d, Freq=%.1fHz, Duty=%.1f%%, Source=%s (%d)\r\n",
                      motor_config.motor_control_mode,
@@ -256,8 +288,13 @@ void motor_apply_config(void)
     
     /* Handle motor enable/direction for non-disabled modes */
     if (motor_config.output_source > 0) {
-        /* Set motor direction (controlled by STM32 GPIO for both STM32 and FPGA PWM) */
-        motor_set_direction(motor_config.motor_direction);
+        /* Set motor direction (controlled by STM32 GPIO for both STM32 and FPGA
+         * PWM). While the motor is turning, a pending change is left to the
+         * reversal sequence in motor_control_update() instead of swapping the
+         * pins under load. */
+        if ((applied_direction < 0) || (motor_monitor.state == MOTOR_STATE_STOPPED)) {
+            motor_set_direction(motor_config.motor_direction);
+        }
         /* Enable motor */
         motor_start();
     } else {
@@ -275,127 +312,138 @@ void motor_apply_config(void)
  * 
  * @param frequency PWM frequency in Hz
  * @param duty_cycle PWM duty cycle in percentage (0-100)
- * @param output_source Output source selection (0=disabled, 1=STM32, 2=FPGA)
+ * @param output_source Output source selection (0=disabled, 1=STM32, 2=FPGA, 3=auto)
  * 
  * @details Handles PWM configuration based on output source:
  *          - STM32: Configures TIM3_CH1 on PB4 for PWM output
  *          - FPGA: Sends PWM parameters via UART
+ *          - Auto: Both of the above; the board jumper picks the one in use
  *          - Disabled: Stops PWM output
  */
+/**
+ * @brief Release PB4 (TIM3_CH1) when the STM32 is not the PWM source
+ *
+ * @details Stopping TIM3 alone leaves PB4 in push-pull AF mode, frozen at
+ *          whatever level the compare output had, and after reset PB4 is
+ *          NJTRST with an internal pull-up. Either way a driver input still
+ *          jumpered to PB4 would read a constant high, i.e. 100 % duty. As a
+ *          pulled-down input the pin stops driving and the driver sees 0 %.
+ */
+static void motor_pwm_pin_release(void)
+{
+    tim_disable(TIM3);
+    gpio_init(MOTOR_PWM_PORT, MOTOR_PWM_PIN, GPIO_MODE_INPUT, GPIO_OTYPE_PP, GPIO_SPEED_LOW, GPIO_PULLDOWN);
+}
+
+/**
+ * @brief Program TIM3_CH1 on PB4 for the given frequency and duty cycle
+ *
+ * @details Leaves the motor enable pin untouched; the caller disables the
+ *          motor before and enables it after, to avoid glitches.
+ */
+static void motor_stm32_pwm_setup(float frequency, float duty_cycle)
+{
+    /* Enable TIM3 clock */
+    rcc_enable_tim_clock(TIM3);
+    
+    /* Configure PB4 as alternate function for TIM3_CH1 */
+    gpio_init(MOTOR_PWM_PORT, MOTOR_PWM_PIN, GPIO_MODE_AF, GPIO_OTYPE_PP, GPIO_SPEED_HIGH, GPIO_NOPULL);
+    gpio_set_af(MOTOR_PWM_PORT, MOTOR_PWM_PIN, MOTOR_PWM_AF);
+    
+    /* Calculate prescaler and period for desired frequency */
+    uint32_t timer_clock = 84000000; // 84 MHz APB1 timer clock
+    uint32_t desired_freq = (uint32_t)frequency;
+    
+    /* Find optimal prescaler and period combination */
+    uint32_t prescaler = 1;
+    uint32_t period = timer_clock / (prescaler * desired_freq);
+    
+    /* Adjust prescaler if period is too large (max 65535) */
+    while (period > 65535 && prescaler < 65536) {
+        prescaler *= 2;
+        period = timer_clock / (prescaler * desired_freq);
+    }
+    
+    /* Always disable timer first for clean reconfiguration */
+    tim_disable(TIM3);
+    
+    /* Configure timer with calculated values */
+    TIM_InitTypeDef tim_init_config = {
+        .Prescaler = prescaler - 1,
+        .Period = period - 1,
+        .ClockDivision = TIM_CLOCKDIVISION_DIV1,
+        .CounterMode = TIM_COUNTERMODE_UP
+    };
+    
+    tim_init(TIM3, &tim_init_config);
+    
+    /* Calculate PWM pulse value for the initial duty cycle */
+    uint32_t pulse = (uint32_t)((duty_cycle / 100.0f) * period);
+    
+    /* Configure PWM channel 1 */
+    TIM_PWM_ConfigTypeDef pwm_config = {
+        .Channel = TIM_CHANNEL_1,
+        .Pulse = pulse,
+        .OCMode = TIM_OCMODE_PWM1,
+        .OCPolarity = TIM_OCPOLARITY_HIGH
+    };
+    
+    tim_pwm_config(TIM3, &pwm_config);
+    
+    /* Ensure PWM output is properly enabled */
+    TIM3->CR1 |= TIM_CR1_ARPE;  // Enable auto-reload preload
+    TIM3->EGR |= TIM_EGR_UG;    // Generate update event to load all values
+    
+    tim_enable(TIM3);
+    
+    /* Wait for PWM to stabilize */
+    for (volatile int i = 0; i < 10000; i++);
+    
+    SEGGER_RTT_printf(0, "STM32 PWM configured: %.1fHz, %.1f%% on PB4 (TIM3_CH1)\r\n", frequency, duty_cycle);
+    SEGGER_RTT_printf(0, "TIM3 registers: PSC=%lu, ARR=%lu, CCR1=%lu, CR1=0x%lx, CCER=0x%lx\r\n", 
+                     TIM3->PSC, TIM3->ARR, TIM3->CCR1, TIM3->CR1, TIM3->CCER);
+}
+
 void motor_pwm_config(float frequency, float duty_cycle, uint8_t output_source)
 {
     switch (output_source) {
-        case 0:
+        case MOTOR_OUTPUT_DISABLED:
             /* Motor disabled - stop PWM output */
-            tim_disable(TIM3);
+            motor_pwm_pin_release();
             gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 0);
             (void)motor_send_fpga_packet(frequency, 0.0f, 0U);
             SEGGER_RTT_printf(0, "PWM output disabled\r\n");
             break;
-            
-        case 1:
-            /* STM32 PWM output */
-            /* Disable motor first to prevent glitches during configuration */
+
+        case MOTOR_OUTPUT_STM32:
+            /* STM32 PWM only: disable the motor during reconfiguration and park
+             * the FPGA output at 0 % */
             gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 0);
             (void)motor_send_fpga_packet(frequency, 0.0f, 0U);
-            
-            /* Enable TIM3 clock */
-            rcc_enable_tim_clock(TIM3);
-            
-            /* Configure PB4 as alternate function for TIM3_CH1 */
-            gpio_init(MOTOR_PWM_PORT, MOTOR_PWM_PIN, GPIO_MODE_AF, GPIO_OTYPE_PP, GPIO_SPEED_HIGH, GPIO_NOPULL);
-            gpio_set_af(MOTOR_PWM_PORT, MOTOR_PWM_PIN, MOTOR_PWM_AF);
-            
-            /* Calculate prescaler and period for desired frequency */
-            uint32_t timer_clock = 84000000; // 84 MHz APB1 timer clock
-            uint32_t desired_freq = (uint32_t)frequency;
-            
-            /* Find optimal prescaler and period combination */
-            uint32_t prescaler = 1;
-            uint32_t period = timer_clock / (prescaler * desired_freq);
-            
-            /* Adjust prescaler if period is too large (max 65535) */
-            while (period > 65535 && prescaler < 65536) {
-                prescaler *= 2;
-                period = timer_clock / (prescaler * desired_freq);
-            }
-            
-            /* Always disable timer first for clean reconfiguration */
-            tim_disable(TIM3);
-            
-            /* Configure timer with calculated values */
-            TIM_InitTypeDef tim_init_config = {
-                .Prescaler = prescaler - 1,
-                .Period = period - 1,
-                .ClockDivision = TIM_CLOCKDIVISION_DIV1,
-                .CounterMode = TIM_COUNTERMODE_UP
-            };
-            
-            tim_init(TIM3, &tim_init_config);
-            
-            /* Use startup boost only in open-loop PWM mode for non-zero low duty */
-            float startup_duty = duty_cycle;
-            if ((motor_config.motor_control_mode == MOTOR_CONTROL_MODE_PWM) &&
-                (duty_cycle > 0.0f) && (duty_cycle < 70.0f)) {
-                startup_duty = 85.0f;  // Use higher duty cycle for reliable startup
-                SEGGER_RTT_printf(0, "Using startup boost: %.1f%% -> %.1f%%\r\n", duty_cycle, startup_duty);
-            }
-            
-            /* Calculate PWM pulse value for startup duty cycle */
-            uint32_t pulse = (uint32_t)((startup_duty / 100.0f) * period);
-            
-            /* Configure PWM channel 1 */
-            TIM_PWM_ConfigTypeDef pwm_config = {
-                .Channel = TIM_CHANNEL_1,
-                .Pulse = pulse,
-                .OCMode = TIM_OCMODE_PWM1,
-                .OCPolarity = TIM_OCPOLARITY_HIGH
-            };
-            
-            tim_pwm_config(TIM3, &pwm_config);
-            
-            /* Ensure PWM output is properly enabled */
-            TIM3->CR1 |= TIM_CR1_ARPE;  // Enable auto-reload preload
-            TIM3->EGR |= TIM_EGR_UG;    // Generate update event to load all values
-            
-            tim_enable(TIM3);
-            
-            /* Wait for PWM to stabilize */
-            for (volatile int i = 0; i < 10000; i++);
-            
-            SEGGER_RTT_printf(0, "STM32 PWM configured: %.1fHz, %.1f%% on PB4 (TIM3_CH1)\r\n", frequency, duty_cycle);
-            SEGGER_RTT_printf(0, "TIM3 registers: PSC=%lu, ARR=%lu, CCR1=%lu, CR1=0x%lx, CCER=0x%lx\r\n", 
-                             TIM3->PSC, TIM3->ARR, TIM3->CCR1, TIM3->CR1, TIM3->CCER);
-            
-            /* Enable motor after PWM is stable */
+            motor_stm32_pwm_setup(frequency, duty_cycle);
             gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 1);
-            SEGGER_RTT_printf(0, "Motor enabled after PWM stabilization\r\n");
-            
-            /* If we used startup boost, wait then reduce to target duty cycle */
-            if (startup_duty != duty_cycle) {
-                /* Wait for motor to start */
-                for (volatile int i = 0; i < 500000; i++);  // ~100ms delay at 84MHz
-                
-                /* Now set the target duty cycle */
-                uint32_t target_pulse = (uint32_t)((duty_cycle / 100.0f) * period);
-                TIM3->CCR1 = target_pulse;
-                TIM3->EGR |= TIM_EGR_UG;  // Update immediately
-                
-                SEGGER_RTT_printf(0, "Startup complete, reduced to target: %.1f%%\r\n", duty_cycle);
-            }
             break;
-            
-        case 2:
-            /* FPGA PWM output - send via UART */
-            /* Disable STM32 PWM if it was running */
-            tim_disable(TIM3);
+
+        case MOTOR_OUTPUT_FPGA:
+            /* FPGA PWM only: release PB4 so it cannot drive the driver input */
+            motor_pwm_pin_release();
             gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 0);
-            /* Send FPGA PWM command (only frequency and duty cycle) */
             motor_send_fpga_command(frequency, duty_cycle);
-        gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 1);
+            gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 1);
             SEGGER_RTT_printf(0, "FPGA PWM command sent: %.1fHz, %.1f%%\r\n", frequency, duty_cycle);
             break;
-            
+
+        case MOTOR_OUTPUT_AUTO:
+            /* Both outputs carry the same PWM; the hardware jumper decides
+             * which one reaches the driver. The two are separate nets, so
+             * driving both never makes them fight. */
+            gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 0);
+            motor_stm32_pwm_setup(frequency, duty_cycle);
+            motor_send_fpga_command(frequency, duty_cycle);
+            gpio_write(MOTOR_ENABLE_PORT, MOTOR_ENABLE_PIN, 1);
+            SEGGER_RTT_printf(0, "Auto PWM (STM32 + FPGA): %.1fHz, %.1f%%\r\n", frequency, duty_cycle);
+            break;
+
         default:
             SEGGER_RTT_printf(0, "Invalid output source: %d\r\n", output_source);
             break;
@@ -410,11 +458,13 @@ void motor_set_pwm_duty(float duty_cycle)
         duty_cycle = 100.0f;
     }
 
-    if (motor_config.output_source == 1U) {
+    const uint8_t source = motor_config.output_source;
+    if ((source == MOTOR_OUTPUT_STM32) || (source == MOTOR_OUTPUT_AUTO)) {
         uint32_t period = TIM3->ARR + 1U;
         uint32_t pulse = (uint32_t)((duty_cycle / 100.0f) * (float)period);
         TIM3->CCR1 = pulse;
-    } else if (motor_config.output_source == 2U) {
+    }
+    if ((source == MOTOR_OUTPUT_FPGA) || (source == MOTOR_OUTPUT_AUTO)) {
         motor_send_fpga_command(motor_config.pwm_frequency, duty_cycle);
     }
 }
@@ -436,8 +486,54 @@ const PID_Trace_t *motor_pid_get_trace(void)
     return &motor_pid_trace;
 }
 
-void motor_pid_update(int32_t current_rpm)
+/**
+ * @brief Change direction while running without plugging the motor
+ *
+ * @details Swapping the H-bridge direction pins of a turning motor makes the
+ *          supply and the back-EMF add up and trips the overcurrent
+ *          protection. A pending direction change therefore first forces the
+ *          output to 0 %, waits until the motor has nearly stopped (or a
+ *          timeout), swaps the pins, re-opens the startup current window and
+ *          lets the normal ramp (PWM duty or PID setpoint) start from zero.
+ *
+ * @param measured_rpm Latest absolute speed in RPM
+ * @return true while the reversal holds the output at 0 %
+ */
+static bool motor_direction_reversal_step(float measured_rpm)
 {
+    const int8_t wanted = (int8_t)motor_config.motor_direction;
+    if (applied_direction == wanted) {
+        direction_reversing = 0U;
+        return false;
+    }
+
+    const uint32_t now = systick_get_ms();
+    if (direction_reversing == 0U) {
+        direction_reversing = 1U;
+        direction_reverse_start_ms = now;
+        pwm_applied_duty = 0.0f;
+        pid_controller_reset(&speed_pid);
+        speed_setpoint_rpm = 0.0f;
+        motor_set_pwm_duty(0.0f);
+        SEGGER_RTT_printf(0, "Direction change: braking to 0%%\r\n");
+    }
+
+    if ((measured_rpm > DIRECTION_REVERSE_STOP_RPM) &&
+        ((now - direction_reverse_start_ms) < DIRECTION_REVERSE_TIMEOUT_MS)) {
+        return true;
+    }
+
+    motor_set_direction(motor_config.motor_direction);
+    motor_state_start(&motor_monitor, now, CURRENT_STARTUP_THRESHOLD);
+    direction_reversing = 0U;
+    return true;
+}
+
+void motor_control_update(float current_rpm)
+{
+    /* Keep a late-started or reset FPGA in sync with the current output */
+    motor_fpga_link_refresh();
+
     if ((motor_config.output_source == 0U) ||
         (motor_protection_state.protection_fault != 0U) ||
         (motor_monitor.state == MOTOR_STATE_STOPPED)) {
@@ -445,6 +541,13 @@ void motor_pid_update(int32_t current_rpm)
     }
 
     motor_pid_ensure_init();
+
+    if (motor_direction_reversal_step(fabsf(current_rpm))) {
+        if (motor_config.motor_control_mode == MOTOR_CONTROL_MODE_PID_SPEED) {
+            pid_trace_push(&motor_pid_trace, 0.0f, fabsf(current_rpm), 0.0f);
+        }
+        return;
+    }
 
     if (motor_config.motor_control_mode == MOTOR_CONTROL_MODE_PID_SPEED) {
         pid_controller_set_gains(&speed_pid,
@@ -454,7 +557,7 @@ void motor_pid_update(int32_t current_rpm)
 
         float target_rpm = motor_config.motor_max_rpm *
                            (motor_config.pid_target_speed_percent / 100.0f);
-        float measured_rpm = fabsf((float)current_rpm);
+        float measured_rpm = fabsf(current_rpm);
         if (target_rpm <= 0.0f) {
             pid_controller_reset(&speed_pid);
             speed_setpoint_rpm = 0.0f;
@@ -463,13 +566,22 @@ void motor_pid_update(int32_t current_rpm)
             return;
         }
 
-        if (applied_direction != (int8_t)motor_config.motor_direction) {
-            motor_set_direction(motor_config.motor_direction);
-        }
-
         const float setpoint_rpm = speed_setpoint_step(target_rpm);
         float duty = pid_controller_compute(&speed_pid, setpoint_rpm, measured_rpm);
         motor_set_pwm_duty(duty);
         pid_trace_push(&motor_pid_trace, setpoint_rpm, measured_rpm, duty);
+    } else {
+        /* Open-loop PWM: ramp the applied duty up to the requested value */
+        const float target_duty = motor_config.pwm_duty_cycle;
+        if (pwm_applied_duty < target_duty) {
+            pwm_applied_duty += PWM_RAMP_PERCENT_PER_UPDATE;
+            if (pwm_applied_duty > target_duty) {
+                pwm_applied_duty = target_duty;
+            }
+            motor_set_pwm_duty(pwm_applied_duty);
+        } else if (pwm_applied_duty > target_duty) {
+            pwm_applied_duty = target_duty;
+            motor_set_pwm_duty(pwm_applied_duty);
+        }
     }
 }

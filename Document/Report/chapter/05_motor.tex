@@ -4,8 +4,16 @@
 \subsection{PWM Generation}
 
 The configuration field \emph{output source} selects who generates the PWM
-signal: nobody (motor disabled), the microcontroller, or the FPGA
-(Section~\ref{sec:fpga}).
+signal: nobody (motor disabled), the microcontroller, the FPGA
+(Section~\ref{sec:fpga}), or both at once (\emph{auto}). The two PWM lines
+are separate nets, and a jumper on the board connects one of them to the
+driver input. In auto mode both carry the same duty cycle, so the jumper
+alone decides which generator drives the motor and a mismatch between the
+menu choice and the jumper cannot occur. When only one generator is selected
+the other is held off: the FPGA receives a frame with the enable flag
+cleared, and PB4 is turned into an input with a pull-down, so that a driver
+input still jumpered to it reads \SI{0}{\percent} instead of the pin's
+reset-state pull-up or a timer output frozen high.
 
 When the microcontroller is selected, TIM3 generates the signal on channel~1
 (PB4) in PWM mode~1. With a timer clock of
@@ -43,16 +51,29 @@ driver input: the enable pin is driven low, the timer is stopped and
 reprogrammed, an update event loads the new values, and only then is the
 motor enabled again.
 
-\paragraph{Start-up boost.} A brushed motor requires more torque to overcome
-static friction than to remain spinning. In open-loop PWM mode, if the
-requested duty cycle is non-zero and below \SI{70}{\percent}, the firmware
-starts the motor at \SI{85}{\percent} and reduces the duty cycle to the
-requested value after a short delay. In closed-loop PID modes the boost is
-bypassed. Instead, the speed loop tracks a ramped setpoint that rises by at
-most \SI{5}{\percent} of $n_{\max}$ per \SI{100}{\milli\second} update, so the duty cycle grows
-from zero while the back-EMF builds up. Stepping straight to the final target
-would saturate the output at \SI{100}{\percent} on the first update, and the
-resulting stall-like inrush current would trip the overcurrent protection.
+\paragraph{Soft start.} Applying a large duty cycle to a motor at rest
+draws a stall-like inrush current, because no back-EMF has built up yet, and
+this current trips the overcurrent protection. The firmware therefore never
+steps the output directly to the requested value. In open-loop PWM mode the
+applied duty cycle starts from zero after a stop, a fault or a change of
+output source, and rises by at most \SI{10}{\percent} per
+\SI{100}{\milli\second} control update, so a full-scale request takes
+\SI{1}{\second}, well inside the \SI{2}{\second} start-up current window. A lower request
+is applied at once, and a change while the motor is running ramps from the
+current duty cycle rather than from zero. In closed-loop PID mode the speed
+loop instead tracks a ramped setpoint that rises by at most
+\SI{5}{\percent} of $n_{\max}$ per update; stepping straight to the final
+target would saturate the output at \SI{100}{\percent} on the first update.
+Both ramps run in the main loop and never block it.
+
+\paragraph{Changing direction while running.} Swapping the H-bridge direction
+pins of a turning motor makes the supply voltage and the back-EMF add up, which
+plugs the motor and draws far more than the stall current. A direction change
+made from the menu while the motor runs is therefore executed as a sequence in
+the control update: the output is forced to \SI{0}{\percent}, the firmware waits
+until the measured speed falls below \SI{3}{rpm} (or \SI{1.5}{\second} have
+passed, in case the encoder is missing), swaps the direction pins, reopens the
+start-up current window and lets the normal ramp start again from zero.
 
 \subsection{Speed Measurement}
 
@@ -68,7 +89,10 @@ position and converted into a speed:
     \quad [\si{rpm}] ,
 \end{equation}
 where $N_\mathrm{rev} = \num{4680}$ counts per revolution of the output shaft
-and $\Delta t$ is the measured interval in milliseconds. The sign of $\Delta$
+and $\Delta t$ is the measured interval in milliseconds. The division is done
+in floating point, so the reading keeps the full resolution of one count per
+window, $60000 / (N_\mathrm{rev} \cdot \Delta t) \approx \SI{0.13}{rpm}$,
+instead of being truncated to whole rpm. The sign of $\Delta$
 gives the direction of rotation; when no movement is measured the direction
 is reported as zero.
 

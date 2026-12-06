@@ -15,10 +15,21 @@
 #include "bsp.h"
 #include "uart.h"
 #include "fpga_protocol.h"
+#include "systick.h"
 #include "SEGGER_RTT.h"
+
+/** Interval of the keep-alive resend of the last frame */
+#define FPGA_REFRESH_INTERVAL_MS 1000U
 
 /* UART handle for FPGA communication */
 static UART_HandleTypeDef huart_fpga;
+
+/* Last frame parameters, resent by motor_fpga_link_refresh() */
+static float last_frequency = 0.0f;
+static float last_duty_cycle = 0.0f;
+static uint8_t last_enable = 0U;
+static uint8_t last_valid = 0U;
+static uint32_t last_tx_ms = 0U;
 
 /**
  * @brief Initialize UART for FPGA communication
@@ -82,6 +93,12 @@ DriverStatus motor_send_fpga_packet(float frequency,
     const DriverStatus status = uart_transmit(
         &huart_fpga, frame, (uint16_t)frame_size, 1000U);
 
+    last_frequency = frequency;
+    last_duty_cycle = duty_cycle;
+    last_enable = enable;
+    last_valid = 1U;
+    last_tx_ms = systick_get_ms();
+
     SEGGER_RTT_printf(0,
                      "FPGA command %s: freq=%luHz, duty=%u.%u%%, seq=%u\r\n",
                      (status == DRIVER_STATUS_OK) ? "sent" : "failed",
@@ -96,4 +113,12 @@ DriverStatus motor_send_fpga_packet(float frequency,
 void motor_send_fpga_command(float frequency, float duty_cycle)
 {
     (void)motor_send_fpga_packet(frequency, duty_cycle, 1U);
+}
+
+void motor_fpga_link_refresh(void)
+{
+    if ((last_valid != 0U) &&
+        ((systick_get_ms() - last_tx_ms) >= FPGA_REFRESH_INTERVAL_MS)) {
+        (void)motor_send_fpga_packet(last_frequency, last_duty_cycle, last_enable);
+    }
 }

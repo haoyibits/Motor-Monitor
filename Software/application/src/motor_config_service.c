@@ -26,7 +26,7 @@ bool motor_config_values_valid(const Motor_Config_t *config)
         config->magic_number != MOTOR_CONFIG_MAGIC_NUMBER ||
         config->pwm_frequency < 100.0f || config->pwm_frequency > 50000.0f ||
         config->pwm_duty_cycle < 0.0f || config->pwm_duty_cycle > 100.0f ||
-        config->output_source > 2U ||
+        config->output_source > MOTOR_OUTPUT_AUTO ||
         config->overcurrent_protection > 1U ||
         config->motor_direction > 1U ||
         config->auto_restart_enable > 1U ||

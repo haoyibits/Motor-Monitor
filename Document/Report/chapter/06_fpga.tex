@@ -89,7 +89,13 @@ module that is tested on the host against the byte sequence shown above
 out-of-range parameters, so an invalid request is stopped before it reaches
 the wire. When the output source is the microcontroller or \emph{disabled},
 the firmware sends a frame with the enable flag cleared, so that the FPGA
-output is off whenever it is not the selected source.
+output is off whenever it is not a selected source. In \emph{auto} mode the
+FPGA and the microcontroller timer receive the same duty cycle. Frames are
+sent when a value changes, and the last frame is additionally repeated once
+per second, so an FPGA that is powered up or reset later picks up the current
+state without waiting for the next change. The microcontroller does not wait
+for the response, so a missing FPGA costs only the \SI{1.3}{\milli\second}
+transmit time of one frame per second.
 
 \subsection{RTL Design}
 

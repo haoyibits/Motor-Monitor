@@ -38,7 +38,7 @@ typedef struct {
     uint16_t CountsPerRevolution; /**< CPR value */
     int32_t TotalCount;          /**< Total accumulated count */
     int32_t LastCount;           /**< Last total count for speed calculation */
-    int32_t Speed;               /**< Current speed in RPM */
+    float Speed;                 /**< Current speed in RPM (signed, fractional) */
     uint32_t LastTimeMs;         /**< Last time measurement in ms */
     uint32_t CounterPeriod;      /**< Hardware counter period (ARR + 1) */
     uint16_t LastHardwareCount;  /**< Previous hardware counter sample */
@@ -141,12 +141,14 @@ int8_t encoder_get_direction(Encoder_HandleTypeDef *handle);
  * @brief Calculate encoder speed in RPM
  * 
  * @details Calculates rotational speed based on count changes and time elapsed.
+ *          The result is not rounded: its resolution is one encoder count per
+ *          window, 60 / (CPR * window) rpm (0.13 rpm for 4680 CPR and 100 ms).
  * 
  * @param handle Pointer to encoder handle structure
  * @param current_time_ms Current system time in milliseconds
- * @return int32_t Speed in RPM (positive or negative)
+ * @return float Speed in RPM (positive or negative)
  */
-int32_t encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t current_time_ms);
+float encoder_calculate_speed_rpm(Encoder_HandleTypeDef *handle, uint32_t current_time_ms);
 
 
 #endif /* ENCODER_H */

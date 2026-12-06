@@ -40,10 +40,6 @@ H-bridge power stage operates under closed-loop PID and overcurrent supervision.
     \item \textbf{Clock source.} The system runs from the internal RC
           oscillator. The external crystal is supported by the clock driver
           but has not been validated on the board.
-    \item \textbf{Blocking start-up boost.} In open-loop PWM mode, the delay
-          between the boosted and the requested duty cycle is a busy-wait loop
-          of about \SI{100}{\milli\second}, during which the main loop --- and
-          therefore the current check --- does not run.
     \item \textbf{Thresholds in ADC counts.} The overcurrent thresholds are
           compile-time constants expressed in ADC counts and cannot be
           changed from the menu.
@@ -57,8 +53,7 @@ H-bridge power stage operates under closed-loop PID and overcurrent supervision.
 
 The natural next steps follow directly from the limitations above: parsing the
 FPGA response frames and retransmitting rejected or unacknowledged requests;
-validating the external crystal oscillator; replacing the busy-wait of the
-open-loop start-up boost with a software timer; expressing the overcurrent
+validating the external crystal oscillator; expressing the overcurrent
 thresholds in amperes so they can be edited from the menu; and adding an
 automated PID tuning or higher-rate control option for faster-responding
 motors.

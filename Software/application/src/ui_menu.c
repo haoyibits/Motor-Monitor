@@ -136,8 +136,8 @@ static void DrawPIDCurveWidget(int16_t x, int16_t y, int16_t width, int16_t heig
 	float duty_percent = 0.0f;
 	if (has_sample) {
 		duty_percent = latest.output;
-		snprintf(text, sizeof(text), "%d/%drpm D:%.1f%%",
-		         (int)latest.measured, (int)latest.target, (double)latest.output);
+		snprintf(text, sizeof(text), "%.1f/%drpm D:%.1f%%",
+		         (double)latest.measured, (int)(latest.target + 0.5f), (double)latest.output);
 	} else {
 		snprintf(text, sizeof(text), "Target %drpm (idle)", (int)GetPIDFinalTargetRpm());
 	}
@@ -304,9 +304,9 @@ MenuPage MaxRestartDecisionMenuPage = {
 
 /** @brief PWM duty cycle setting window (bound to motor_ui_model.pwm_duty_percent). */
 MenuWindow PWMDutyWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
-	.Text_String = "PWM Duty %",
+	.Text_String = "Duty Cycle",
 	.Text_FontSize = OLED_UI_FONT_12,
 	.Text_FontSideDistance = 4,
 	.Text_FontTopDistance = 3,
@@ -316,6 +316,7 @@ MenuWindow PWMDutyWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.pwm_duty_percent,
+	.Prob_DataFormat = "%.0f%%",
 	.Prob_DataStep = 1.0f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
@@ -326,9 +327,9 @@ MenuWindow PWMDutyWindow = {
 
 /** @brief PWM frequency setting window (bound to motor_ui_model.pwm_frequency_khz). */
 MenuWindow PWMFrequencyWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
-	.Text_String = "PWM Freq kHz",
+	.Text_String = "Frequency",
 	.Text_FontSize = OLED_UI_FONT_12,
 	.Text_FontSideDistance = 4,
 	.Text_FontTopDistance = 3,
@@ -338,6 +339,7 @@ MenuWindow PWMFrequencyWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.pwm_frequency_khz,
+	.Prob_DataFormat = "%.0fkHz",
 	.Prob_DataStep = 1.0f,
 	.Prob_MinData = 1.0f,
 	.Prob_MaxData = 50.0f,
@@ -348,9 +350,9 @@ MenuWindow PWMFrequencyWindow = {
 
 /** @brief Auto-restart delay setting window (bound to motor_ui_model.restart_delay_ms). */
 MenuWindow RestartDelayWindow = {
-	.General_Width = 80,
+	.General_Width = 100,
 	.General_Height = 28,
-	.Text_String = "Restart Delay ms",
+	.Text_String = "Delay",
 	.Text_FontSize = OLED_UI_FONT_12,
 	.Text_FontSideDistance = 4,
 	.Text_FontTopDistance = 3,
@@ -360,6 +362,7 @@ MenuWindow RestartDelayWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Int = &motor_ui_model.restart_delay_ms,
+	.Prob_DataFormat = "%ldms",
 	.Prob_DataStep = 500,
 	.Prob_MinData = 1000,
 	.Prob_MaxData = 60000,
@@ -370,7 +373,7 @@ MenuWindow RestartDelayWindow = {
 
 /** @brief Max restart attempts setting window (bound to motor_ui_model.max_restart_attempts). */
 MenuWindow MaxRestartAttemptsWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
 	.Text_String = "Max Attempts",
 	.Text_FontSize = OLED_UI_FONT_12,
@@ -392,9 +395,9 @@ MenuWindow MaxRestartAttemptsWindow = {
 
 /** @brief Current limit setting window (UI-only, not yet persisted to config). */
 MenuWindow CurrentLimitWindow = {
-	.General_Width = 80,
+	.General_Width = 124,
 	.General_Height = 28,
-	.Text_String = "Current Limit A",
+	.Text_String = "Current Limit",
 	.Text_FontSize = OLED_UI_FONT_12,
 	.Text_FontSideDistance = 4,
 	.Text_FontTopDistance = 3,
@@ -402,6 +405,7 @@ MenuWindow CurrentLimitWindow = {
 	.General_ContinueTime = 4.0f,
 
 	.Prob_Data_Float = &motor_current_limit,
+	.Prob_DataFormat = "%.1fA",
 	.Prob_DataStep = 0.1f,
 	.Prob_MinData = 0.1f,
 	.Prob_MaxData = 5.0f,
@@ -432,9 +436,9 @@ MenuWindow SetBrightnessWindow = {
 
 /** @brief PID target speed setting window (percentage of motor_max_rpm). */
 MenuWindow PIDTargetSpeedWindow = {
-	.General_Width = 80,
+	.General_Width = 124,
 	.General_Height = 28,
-	.Text_String = "Target Speed %",
+	.Text_String = "Target Speed",
 	.Text_FontSize = OLED_UI_FONT_12,
 	.Text_FontSideDistance = 4,
 	.Text_FontTopDistance = 3,
@@ -444,6 +448,7 @@ MenuWindow PIDTargetSpeedWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.pid_target_speed_percent,
+	.Prob_DataFormat = "%.0f%%",
 	.Prob_DataStep = 5.0f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
@@ -454,7 +459,7 @@ MenuWindow PIDTargetSpeedWindow = {
 
 /** @brief Speed PID Kp setting window. */
 MenuWindow SpeedPIDKpWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
 	.Text_String = "Speed Kp",
 	.Text_FontSize = OLED_UI_FONT_12,
@@ -466,6 +471,7 @@ MenuWindow SpeedPIDKpWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.speed_pid_kp,
+	.Prob_DataFormat = "%.2f",
 	.Prob_DataStep = 0.05f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
@@ -476,7 +482,7 @@ MenuWindow SpeedPIDKpWindow = {
 
 /** @brief Speed PID Ki setting window. */
 MenuWindow SpeedPIDKiWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
 	.Text_String = "Speed Ki",
 	.Text_FontSize = OLED_UI_FONT_12,
@@ -488,6 +494,7 @@ MenuWindow SpeedPIDKiWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.speed_pid_ki,
+	.Prob_DataFormat = "%.2f",
 	.Prob_DataStep = 0.02f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
@@ -498,7 +505,7 @@ MenuWindow SpeedPIDKiWindow = {
 
 /** @brief Speed PID Kd setting window. */
 MenuWindow SpeedPIDKdWindow = {
-	.General_Width = 80,
+	.General_Width = 112,
 	.General_Height = 28,
 	.Text_String = "Speed Kd",
 	.Text_FontSize = OLED_UI_FONT_12,
@@ -510,6 +517,7 @@ MenuWindow SpeedPIDKdWindow = {
 	.General_OnCancel = MotorConfigWindowCancel,
 
 	.Prob_Data_Float = &motor_ui_model.speed_pid_kd,
+	.Prob_DataFormat = "%.2f",
 	.Prob_DataStep = 0.01f,
 	.Prob_MinData = 0.0f,
 	.Prob_MaxData = 100.0f,
@@ -580,7 +588,7 @@ void ProtectionSaveCallback(void){
 
 /**
  * @brief Set the output source and return to the parent menu.
- * @param output_source New output source selector (0=Disabled, 1=STM32, 2=FPGA).
+ * @param output_source New output source selector (MOTOR_OUTPUT_*).
  */
 static void SetOutputSource(uint8_t output_source)
 {
@@ -593,17 +601,22 @@ static void SetOutputSource(uint8_t output_source)
  */
 void SetOutputSourceDisabled(void){
 	SEGGER_RTT_printf(0, "UI: Setting output source to Disabled\r\n");
-	SetOutputSource(0U);
+	SetOutputSource(MOTOR_OUTPUT_DISABLED);
 }
 
 void SetOutputSourceSTM32(void){
 	SEGGER_RTT_printf(0, "UI: Setting output source to STM32\r\n");
-	SetOutputSource(1U);
+	SetOutputSource(MOTOR_OUTPUT_STM32);
 }
 
 void SetOutputSourceFPGA(void){
 	SEGGER_RTT_printf(0, "UI: Setting output source to FPGA\r\n");
-	SetOutputSource(2U);
+	SetOutputSource(MOTOR_OUTPUT_FPGA);
+}
+
+void SetOutputSourceAuto(void){
+	SEGGER_RTT_printf(0, "UI: Setting output source to Auto (STM32 + FPGA)\r\n");
+	SetOutputSource(MOTOR_OUTPUT_AUTO);
 }
 
 /**
@@ -759,16 +772,22 @@ MenuItem MainMenuItems[] = {
 
 /** @brief Motor Settings submenu items (tiles). */
 MenuItem MotorMenuItems[] = {
-	{.General_item_text = "Output Source",.General_callback = NULL,.General_SubMenuPage = &OutputSourceMenuPage,.Tiles_Icon = Image_output_source},
 	{.General_item_text = "PWM Control",.General_callback = NULL,.General_SubMenuPage = &PWMControlMenuPage,.Tiles_Icon = Image_pwm_control},
 	{.General_item_text = "PID Control",.General_callback = NULL,.General_SubMenuPage = &PIDControlMenuPage,.Tiles_Icon = Image_pid_control},
 	
 	{.General_item_text = NULL}, // Terminator
 };
 
-/** @brief Output source selection menu items (Disabled / STM32 / FPGA). */
+/**
+ * @brief Output selection items (shared by the PWM and PID output submenus).
+ *
+ * @details "Off" stops the motor. "Auto" drives the STM32 timer and the FPGA
+ *          with the same PWM at once, so the board jumper alone decides which
+ *          one reaches the driver; "STM32" / "FPGA" drive only that one.
+ */
 MenuItem OutputSourceMenuItems[] = {
-	{.General_item_text = "Disabled",.General_callback = SetOutputSourceDisabled,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
+	{.General_item_text = "Off",.General_callback = SetOutputSourceDisabled,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
+	{.General_item_text = "Auto",.General_callback = SetOutputSourceAuto,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "STM32",.General_callback = SetOutputSourceSTM32,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 	{.General_item_text = "FPGA",.General_callback = SetOutputSourceFPGA,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL},
 
@@ -777,8 +796,9 @@ MenuItem OutputSourceMenuItems[] = {
 
 /** @brief PWM Control submenu items. */
 MenuItem PWMControlMenuItems[] = {
-	{.General_item_text = "PWM Frequency",.General_callback = PWMFrequencySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_frequency_khz},
-	{.General_item_text = "PWM Duty",.General_callback = PWMDutySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_duty_percent},
+	{.General_item_text = "Output",.General_callback = NULL,.General_SubMenuPage = &OutputSourceMenuPage,.List_BoolRadioBox = NULL},
+	{.General_item_text = "Frequency",.General_callback = PWMFrequencySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_frequency_khz,.List_ValueFormat = "%.0fkHz"},
+	{.General_item_text = "Duty Cycle",.General_callback = PWMDutySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pwm_duty_percent,.List_ValueFormat = "%.0f%%"},
 	{.General_item_text = "Motor Direction",.General_callback = NULL,.General_SubMenuPage = &MotorDirectionMenuPage,.List_BoolRadioBox = NULL},
 
 	{.General_item_text = NULL},
@@ -787,7 +807,8 @@ MenuItem PWMControlMenuItems[] = {
 /** @brief PID Speed Control submenu items. */
 MenuItem PIDControlMenuItems[] = {
 	{.General_item_text = "PID Curve",.General_callback = NULL,.General_SubMenuPage = &PIDSpeedCurvePage,.List_BoolRadioBox = NULL},
-	{.General_item_text = "Target Speed %",.General_callback = PIDTargetSpeedSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pid_target_speed_percent},
+	{.General_item_text = "Output",.General_callback = NULL,.General_SubMenuPage = &PIDOutputSourceMenuPage,.List_BoolRadioBox = NULL},
+	{.General_item_text = "Target",.General_callback = PIDTargetSpeedSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.pid_target_speed_percent,.List_ValueFormat = "%.0f%%"},
 	{.General_item_text = "Speed Kp",.General_callback = SpeedPIDKpSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.speed_pid_kp},
 	{.General_item_text = "Speed Ki",.General_callback = SpeedPIDKiSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.speed_pid_ki},
 	{.General_item_text = "Speed Kd",.General_callback = SpeedPIDKdSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_FloatBox = &motor_ui_model.speed_pid_kd},
@@ -822,7 +843,7 @@ MenuItem MotorDirectionMenuItems[] = {
 MenuItem ProtectionMenuItems[] = {
 	{.General_item_text = "Protection Enable",.General_callback = ProtectionSaveCallback,.General_SubMenuPage = NULL,.List_BoolRadioBox = &motor_ui_model.overcurrent_protection},
 	{.General_item_text = "Auto Restart",.General_callback = ProtectionSaveCallback,.General_SubMenuPage = NULL,.List_BoolRadioBox = &motor_ui_model.auto_restart},
-	{.General_item_text = "Restart Delay",.General_callback = RestartDelaySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_IntBox = &motor_ui_model.restart_delay_ms},
+	{.General_item_text = "Delay",.General_callback = RestartDelaySettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_IntBox = &motor_ui_model.restart_delay_ms,.List_ValueFormat = "%ldms"},
 	{.General_item_text = "Max Attempts",.General_callback = MaxRestartAttemptsSettingWindow,.General_SubMenuPage = NULL,.List_BoolRadioBox = NULL,.List_IntBox = &motor_ui_model.max_restart_attempts},
 
 	{.General_item_text = NULL}, // Terminator
@@ -866,7 +887,7 @@ MenuPage MainMenuPage = {
 	.Tiles_TileHeight = 32,						 // Tile height
 };
 
-/** @brief Motor Settings menu page (tiles): Output Source / PWM Control / PID Control. */
+/** @brief Motor Settings menu page (tiles): PWM Control / PID Control. */
 MenuPage MotorMenuPage = {
 	// Common properties, required
 	.General_MenuType = MENU_TYPE_TILES,  		// Tiles menu type
@@ -991,13 +1012,34 @@ MenuPage DeviceInfoMenuPage = {
 	.List_StartPointY = 2,                        // List start Y coordinate
 };
 
-/** @brief Output Source selection menu page (list, under Motor Settings). */
+/** @brief Output selection menu page, reached from PWM Control. */
 MenuPage OutputSourceMenuPage = {
 	// Common properties, required
 	.General_MenuType = MENU_TYPE_LIST,  		 // List menu type
 	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,	 // Cursor style
 	.General_FontSize = OLED_UI_FONT_12,			// Font size
-	.General_ParentMenuPage = &MotorMenuPage,		 // Parent menu is motor menu
+	.General_ParentMenuPage = &PWMControlMenuPage,	 // Parent is PWM control menu
+	.General_LineSpace = 4,						// Line spacing in pixels
+	.General_MoveStyle = UNLINEAR,				// Non-linear animation
+	.General_MovingSpeed = SPEED,					// Animation speed (tune to taste)
+	.General_ShowAuxiliaryFunction = NULL,		 // Auxiliary display function
+	.General_MenuItems = OutputSourceMenuItems,		 // Menu items array
+
+	// Special properties for list menu type
+	.List_MenuArea = {0, 0, 128, 64},			 // List display area
+	.List_IfDrawFrame = false,					 // Whether to draw frame
+	.List_IfDrawLinePerfix = false,				 // Whether to draw line prefix
+	.List_StartPointX = 4,                        // List start X coordinate
+	.List_StartPointY = 2,                        // List start Y coordinate
+};
+
+/** @brief Output selection menu page, reached from PID Control. */
+MenuPage PIDOutputSourceMenuPage = {
+	// Common properties, required
+	.General_MenuType = MENU_TYPE_LIST,  		 // List menu type
+	.General_CursorStyle = REVERSE_ROUNDRECTANGLE,	 // Cursor style
+	.General_FontSize = OLED_UI_FONT_12,			// Font size
+	.General_ParentMenuPage = &PIDControlMenuPage,	 // Parent is PID control menu
 	.General_LineSpace = 4,						// Line spacing in pixels
 	.General_MoveStyle = UNLINEAR,				// Non-linear animation
 	.General_MovingSpeed = SPEED,					// Animation speed (tune to taste)

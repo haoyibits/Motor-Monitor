@@ -38,4 +38,16 @@ DriverStatus motor_send_fpga_packet(float frequency,
                                     float duty_cycle,
                                     uint8_t enable);
 
+/**
+ * @brief Resend the last frame if none was sent for one second
+ *
+ * @details Frames are otherwise only sent when a value changes, so an FPGA
+ *          that is powered up or reset later would keep its outputs off until
+ *          the next change. Resending the last frame (enabled or not) once a
+ *          second lets it pick up the current state. The STM32 does not wait
+ *          for the FPGA's answer, so a missing FPGA costs only the ~1.3 ms
+ *          transmit time per second. Call periodically from the main loop.
+ */
+void motor_fpga_link_refresh(void);
+
 #endif /* MOTOR_FPGA_LINK_H */
