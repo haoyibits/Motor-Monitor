@@ -202,8 +202,8 @@ void encoder_handler(void)
  *          6. Integrates with new auto-restart protection system
  * 
  * @note Current thresholds:
- *       - Startup: CURRENT_STARTUP_THRESHOLD (3700) - allows motor inrush current
- *       - Running: CURRENT_RUNNING_THRESHOLD (3000) - strict protection
+ *       - Startup: CURRENT_STARTUP_THRESHOLD (3800) - allows motor inrush current
+ *       - Running: CURRENT_RUNNING_THRESHOLD (3200) - strict protection
  */
 void current_handler(void)
 {

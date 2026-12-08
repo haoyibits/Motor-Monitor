@@ -1,0 +1,75 @@
+\babel@toc {english}{}\relax 
+\contentsline {section}{\numberline {1}Introduction}{1}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Project Goal}{1}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Course Topic Coverage}{1}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Development Flow}{1}{subsection.1.3}%
+\contentsline {section}{\numberline {2}Prototype and Feasibility}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Breadboard Setup}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Functions Validated with the ST HAL}{4}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Findings and Decisions}{4}{subsection.2.3}%
+\contentsline {section}{\numberline {3}Hardware Design}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}System Overview}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Power Supply}{5}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Motor Driver}{6}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Current Detection}{6}{subsection.3.4}%
+\contentsline {paragraph}{Gain.}{6}{paragraph*.8}%
+\contentsline {paragraph}{Conversion.}{7}{paragraph*.9}%
+\contentsline {paragraph}{Filtering.}{7}{paragraph*.11}%
+\contentsline {paragraph}{Input protection.}{7}{paragraph*.12}%
+\contentsline {subsection}{\numberline {3.5}Core Module Headers}{7}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Keys}{7}{subsection.3.6}%
+\contentsline {subsection}{\numberline {3.7}Connectors}{7}{subsection.3.7}%
+\contentsline {paragraph}{Motor and encoder.}{8}{paragraph*.13}%
+\contentsline {paragraph}{Display.}{8}{paragraph*.14}%
+\contentsline {paragraph}{FPGA.}{8}{paragraph*.16}%
+\contentsline {subsection}{\numberline {3.8}PCB Layout}{8}{subsection.3.8}%
+\contentsline {subsection}{\numberline {3.9}Board Bring-up and Hardware Revision}{9}{subsection.3.9}%
+\contentsline {section}{\numberline {4}Firmware Architecture}{10}{section.4}%
+\contentsline {subsection}{\numberline {4.1}From HAL to Register-Level Drivers}{10}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Layering and Dependency Direction}{10}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Register-Level Peripheral Drivers}{11}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}ADC with Circular DMA}{11}{subsection.4.4}%
+\contentsline {paragraph}{Sampling rate.}{11}{paragraph*.21}%
+\contentsline {paragraph}{Half-buffer averaging.}{11}{paragraph*.22}%
+\contentsline {paragraph}{Initialisation order.}{12}{paragraph*.23}%
+\contentsline {subsection}{\numberline {4.5}Scheduling}{12}{subsection.4.5}%
+\contentsline {section}{\numberline {5}Motor Control and Protection}{13}{section.5}%
+\contentsline {subsection}{\numberline {5.1}PWM Generation}{13}{subsection.5.1}%
+\contentsline {paragraph}{Soft start.}{13}{paragraph*.26}%
+\contentsline {paragraph}{Changing direction while running.}{13}{paragraph*.27}%
+\contentsline {subsection}{\numberline {5.2}Speed Measurement}{13}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Closed-Loop PID Control}{14}{subsection.5.3}%
+\contentsline {paragraph}{Control law.}{14}{paragraph*.28}%
+\contentsline {paragraph}{Non-blocking duty update.}{14}{paragraph*.30}%
+\contentsline {paragraph}{Constant-speed mode.}{15}{paragraph*.31}%
+\contentsline {subsection}{\numberline {5.4}Overcurrent Protection}{15}{subsection.5.4}%
+\contentsline {paragraph}{Detection.}{15}{paragraph*.34}%
+\contentsline {paragraph}{Automatic restart.}{15}{paragraph*.35}%
+\contentsline {paragraph}{Notifications.}{16}{paragraph*.36}%
+\contentsline {section}{\numberline {6}FPGA PWM Link}{17}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Frame Protocol}{17}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}RTL Design}{18}{subsection.6.2}%
+\contentsline {paragraph}{UART receiver.}{18}{paragraph*.40}%
+\contentsline {paragraph}{Frame parser.}{18}{paragraph*.41}%
+\contentsline {paragraph}{PWM generator.}{18}{paragraph*.42}%
+\contentsline {paragraph}{Serial divider.}{18}{paragraph*.43}%
+\contentsline {paragraph}{Diagnostics.}{19}{paragraph*.44}%
+\contentsline {subsection}{\numberline {6.3}Simulation}{19}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Implementation}{19}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Configuration Storage and User Interface}{21}{section.7}%
+\contentsline {subsection}{\numberline {7.1}SPI Flash Driver}{21}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Configuration Record}{21}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Draft Transaction}{22}{subsection.7.3}%
+\contentsline {subsection}{\numberline {7.4}OLED Menu}{22}{subsection.7.4}%
+\contentsline {paragraph}{Real-time PID curve display.}{23}{paragraph*.49}%
+\contentsline {section}{\numberline {8}Testing and Results}{24}{section.8}%
+\contentsline {subsection}{\numberline {8.1}PWM Output}{24}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Current Measurement and Overcurrent Protection}{25}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}Speed Measurement and Control}{26}{subsection.8.3}%
+\contentsline {subsection}{\numberline {8.4}FPGA Link}{26}{subsection.8.4}%
+\contentsline {subsection}{\numberline {8.5}Robustness Tests}{27}{subsection.8.5}%
+\contentsline {section}{\numberline {9}Conclusion}{29}{section.9}%
+\contentsline {subsection}{\numberline {9.1}Summary}{29}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}Known Limitations}{29}{subsection.9.2}%
+\contentsline {section}{\numberline {A}Pin Assignment}{30}{appendix.A}%
+\contentsline {section}{\numberline {B}Schematic}{32}{appendix.B}%

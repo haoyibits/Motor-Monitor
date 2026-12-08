@@ -140,7 +140,12 @@ bool motor_ui_confirm_edit(void)
             return false;
     }
 
-    const bool committed = motor_config_transaction_commit(&config_transaction, false);
+    /* The duty cycle and the PID values are picked up by the periodic control
+     * update, but the PWM period is only programmed by motor_apply_config():
+     * without it TIM3 would keep the old frequency while the FPGA frames,
+     * which read motor_config, already carry the new one. */
+    const bool apply_now = (active_field == MOTOR_UI_FIELD_PWM_FREQUENCY);
+    const bool committed = motor_config_transaction_commit(&config_transaction, apply_now);
     active_field = MOTOR_UI_FIELD_NONE;
     motor_ui_update_from_config();
     return committed;

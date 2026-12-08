@@ -2,15 +2,132 @@
 \label{sec:prototype}
 
 \subsection{Breadboard Setup}
-% 写什么: 用了哪些现成模块 (型号), 怎么连接, 放一张面包板照片.
-\todo
+
+Before designing the custom carrier board, the entire system was assembled on a
+solderless breadboard from off-the-shelf modules and jumper wires. The goal of
+this stage was to confirm the electrical interfaces, freeze the microcontroller
+pin allocation, and verify that all core functions could run together before
+committing to a PCB layout. Figure~\ref{fig:breadboard} shows the breadboard
+prototype on the bench.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{../Photo/breadboard.jpeg}
+    \caption{Breadboard prototype of the system.}
+    \label{fig:breadboard}
+\end{figure}
+
+The prototype combined the following off-the-shelf parts:
+
+\begin{itemize}[nosep]
+    \item \textbf{Microcontroller.} An STM32F407VGT6 core module with two
+          $2 \times 20$ pin headers, on-board \SI{3.3}{\volt} regulator, and
+          W25Q128 SPI flash---the same module later plugged into the custom
+          carrier board.
+    \item \textbf{Motor driver.} A TB6612FNG dual H-bridge breakout board
+          plugged into the breadboard, driving the brushed DC gear motor (1:90
+          gearbox with a 13-line quadrature encoder and a rubber wheel mounted
+          on the output shaft for visual inspection).
+    \item \textbf{Current sensor.} An ACS712 Hall-effect current-sensor breakout
+          module wired in series with the motor supply, feeding its analog
+          output to \code{ADC1\_IN0} (PA0).
+    \item \textbf{Display and FPGA.} A \num{128}$\times$\num{64} SSD1309 OLED
+          module on I\textsuperscript{2}C1 (PB6, PB7) and the Smart Zynq SP2
+          (Zynq-7020) board placed beside the breadboard for UART and external
+          PWM link tests.
+    \item \textbf{Debug probe.} An H7-TOOL multifunction development tool,
+          connected over SWD for flashing, debugging and RTT output, and also
+          used as an oscilloscope, a signal generator and a current meter.
+\end{itemize}
+
+The pin assignment was grouped by peripheral function already at this stage
+(see Figure~\ref{fig:pinmap} and Table~\ref{tab:pinout} in
+Appendix~\ref{app:pinout}), so that the verified breadboard connections could
+be carried directly into the PCB schematic without re-mapping the firmware.
 
 \subsection{Functions Validated with the ST HAL}
-% 写什么: 这一阶段验证了哪些基础功能 (PWM 驱动电机, ADC 读电流, 编码器计数, OLED 显示等),
-%   每项一两句, 说明验证方法和结果.
-\todo
+
+To test the hardware quickly without writing low-level drivers upfront, the
+prototype firmware was generated with STM32CubeMX and written against the ST
+HAL. Each subsystem was brought up and verified individually before combining
+them:
+
+\begin{itemize}[nosep]
+    \item \textbf{PWM motor drive.} TIM3\_CH1 (PB4) drove the PWMA input of the
+          TB6612FNG while PB0, PB1, and PE7 controlled direction and standby.
+          Sweeping the duty cycle and toggling AIN1/AIN2 confirmed smooth speed
+          control, bidirectional rotation, and immediate coast-to-stop when
+          STBY was pulled low.
+    \item \textbf{Quadrature encoder reading.} TIM4 (PD12, PD13) was configured
+          in hardware encoder mode with internal pull-ups enabled. Driving the
+          motor at different duty cycles produced monotonic,
+          direction-sensitive count deltas consistent with \num{4680} counts
+          per output-shaft revolution.
+    \item \textbf{ADC current sampling.} ADC1\_IN0 (PA0) sampled the output of
+          the current-sensor module continuously with DMA. Loading or briefly
+          stalling the wheel by hand produced a visible shift in the ADC
+          readings, confirming the sampling pipeline, although the
+          signal-to-noise ratio was low (see Section~\ref{sec:proto-findings}).
+    \item \textbf{OLED display and SPI flash.} The SSD1309 was initialized over
+          I\textsuperscript{2}C1 at \SI{400}{\kilo\hertz} to display live speed
+          and current values; basic JEDEC-ID and read/write tests confirmed
+          communication with the W25Q128 flash on SPI1.
+    \item \textbf{FPGA UART link.} USART2 (PD5, PD6) at \num{115200}~baud was
+          tested against the Zynq-7020 board over a shared ground, confirming
+          direct \SI{3.3}{\volt} logic compatibility without level shifting.
+\end{itemize}
 
 \subsection{Findings and Decisions}
-% 写什么: 面包板阶段暴露的问题 (噪声, 接线可靠性, 采样精度等),
-%   以及由此决定做 PCB 时要改什么.
-\todo
+\label{sec:proto-findings}
+
+While the breadboard confirmed the overall feasibility of the system, it also
+exposed five practical limitations that directly shaped the custom PCB
+(Section~\ref{sec:hardware}) and the final firmware
+(Section~\ref{sec:firmware}):
+
+\begin{itemize}[nosep]
+    \item \textbf{Insufficient current-sensing resolution.} The off-the-shelf
+          ACS712 module is intended for multi-ampere loads: it sits on a
+          \SI{2.5}{\volt} zero-current bias and has low sensitivity (at most
+          \SI{185}{\milli\volt\per\ampere} for the \SI{5}{\ampere} variant).
+          Because the small gear motor draws under \SI{100}{\milli\ampere} in
+          normal operation, the entire working current spans less than
+          \SI{20}{\milli\volt}---only a few dozen 12-bit ADC counts, easily
+          buried in switching ripple and offset drift. \emph{Decision:} replace
+          the Hall sensor on the PCB with an INA169 high-side current monitor,
+          a \SI{0.5}{\ohm} shunt, and a \SI{62}{\kilo\ohm} load resistor
+          (\SI{31}{\volt\per\ampere} gain), followed by an RC low-pass filter
+          ($f_c \approx \SI{2.6}{\kilo\hertz}$) and a Schottky clamp to
+          \SI{3.3}{\volt}, so that \SI{0}{\milli\ampere}--\SI{106}{\milli\ampere}
+          fills the full ADC input range.
+    \item \textbf{Supply ripple and ground bounce.} Long jumper wires and
+          breadboard contact resistance added impedance to the \SI{5}{\volt}
+          motor path and coupled PWM switching noise into both the analog
+          current signal and the I\textsuperscript{2}C bus. \emph{Decision:}
+          design a two-layer carrier PCB with continuous stitched ground pours
+          on both layers, wide traces for the motor power path, and local
+          decoupling capacitors directly beside the TB6612FNG and power input.
+    \item \textbf{Wiring reliability and mechanical setup.} Loose jumper
+          connections caused intermittent encoder glitches, occasional
+          I\textsuperscript{2}C lockups, and awkward handling whenever the
+          motor was loaded by hand. \emph{Decision:} place dedicated connectors
+          for the core module, motor/encoder cable, OLED display, and FPGA
+          link, add a 3-pin jumper header to switch the PWM source between the
+          MCU and the FPGA, integrate the four navigation push buttons on the
+          board, and provide mounting holes for the motor.
+    \item \textbf{Cluttered layout, setup overhead, and fragility.} With dozens
+          of point-to-point jumper wires spanning multiple breakout boards, the
+          breadboard assembly was messy and time-consuming to set up, verify,
+          and rewire before each work session. Moving or transporting the
+          prototype easily pulled wires loose, bent exposed header pins, or
+          risked accidental shorts between adjacent modules. \emph{Decision:}
+          consolidate the breakout circuits onto a single compact carrier PCB so
+          the system becomes a self-contained, plug-and-play unit that requires
+          minimal setup and can be moved safely without risking hardware damage.
+    \item \textbf{Driver control and transparency.} The ST HAL accelerated
+          initial validation, but its abstractions obscured critical hardware
+          details---such as the exact ADC/DMA initialization sequence---and
+          added code overhead. \emph{Decision:} keep the HAL firmware strictly
+          as a known-good baseline for PCB bring-up, then replace it with
+          self-written register-level drivers.
+\end{itemize}

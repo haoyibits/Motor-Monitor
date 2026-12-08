@@ -7,8 +7,11 @@ This project implements a monitor and closed-loop controller for a brushed DC
 gear motor, built around an STM32F407VGT6 microcontroller on a custom carrier
 board. The system drives the motor through an H-bridge using either open-loop
 PWM of configurable frequency (\SI{100}{\hertz} to \SI{50}{\kilo\hertz}) and
-duty cycle, or closed-loop positional PID control at constant speed. It continuously monitors motor current to
-protect the motor and driver against overcurrent, reads a quadrature encoder
+duty cycle, or closed-loop positional PID control at constant speed. It continuously monitors the motor current
+to protect the motor and the driver against overcurrent: the ADC samples the
+current-sense signal at \SI{525}{\kilo\hertz} and a circular DMA transfer
+moves the samples to memory without involving the CPU; each completed
+half-buffer is then averaged. It reads a quadrature encoder
 for speed feedback, and persists its configuration in an
 external SPI flash memory across power cycles. All parameters are edited on a
 \num{128}$\times$\num{64} OLED display with four push buttons, which also
@@ -19,9 +22,10 @@ by a timer of the microcontroller, or by a Zynq-7020 FPGA that receives the
 PWM parameters from the microcontroller over a UART link with a custom,
 CRC-protected frame protocol.
 
-The firmware is written in C11 at register level. It uses neither the ST HAL
-nor the LL library: every peripheral driver in the final firmware was written
-for this project from the reference manual.
+The firmware is written in C11, with register-level peripheral drivers
+written for this project from the reference manual. The complete source code of the
+firmware and of the FPGA design is available at
+\url{https://github.com/haoyibits/EFES-Motor-Controller}.
 
 \subsection{Course Topic Coverage}
 
@@ -49,7 +53,7 @@ described.
         UART with a custom CRC-protected frame, SPI (flash), I\textsuperscript{2}C (OLED) &
         \ref{sec:firmware}, \ref{sec:fpga} \\
         Processor peripherals &
-        All peripherals programmed at register level, without HAL or LL:
+        All peripherals programmed at register level:
         TIM, ADC, DMA, SPI, I\textsuperscript{2}C, USART &
         \ref{sec:firmware} \\
         AD and DA conversion &
@@ -90,16 +94,28 @@ Validating the hardware with known-good vendor code before writing the drivers
 meant that, during the last stage, a fault could be attributed to the new
 software and not to the board.
 
-\subsection{Report Structure}
+Two instruments were used in all stages. The H7-TOOL, a multifunction
+development tool, served as the CMSIS-DAP debug probe for flashing and for
+OpenOCD, as the viewer of the SEGGER RTT output, as a two-channel
+oscilloscope, as a signal generator and as a high-side current meter. A DSLogic Plus logic analyser captured
+the digital signals and decoded the UART traffic. Figure~\ref{fig:instruments}
+shows both.
 
-Section~\ref{sec:prototype} describes the breadboard prototype.
-Section~\ref{sec:hardware} presents the hardware design: the functional blocks,
-the custom PCB and its bring-up. Section~\ref{sec:firmware} details the
-firmware architecture, the register-level drivers, the ADC--DMA acquisition
-pipeline and task scheduling. Section~\ref{sec:motor} covers PWM generation,
-encoder feedback, closed-loop PID speed control, and overcurrent
-protection. Section~\ref{sec:fpga} describes the FPGA design and the serial
-frame protocol. Section~\ref{sec:config-ui} covers the external flash memory,
-transactional configuration storage, the OLED menu and real-time PID curve
-plotting. Section~\ref{sec:results} presents the verification results and
-Section~\ref{sec:conclusion} concludes the report.
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.25\textwidth}
+        \centering
+        \includegraphics[height=5.5cm]{../Photo/h7_tool.jpg}
+        \caption{H7-TOOL.}
+        \label{fig:h7-tool}
+    \end{subfigure}
+    \hspace{1.5em}
+    \begin{subfigure}[b]{0.42\textwidth}
+        \centering
+        \includegraphics[height=5.5cm]{../Photo/dslogic_plus.jpg}
+        \caption{DSLogic Plus.}
+        \label{fig:dslogic}
+    \end{subfigure}
+    \caption{Development and measurement instruments.}
+    \label{fig:instruments}
+\end{figure}

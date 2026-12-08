@@ -11,8 +11,9 @@ that is specific to this project: the power input, the motor driver, the
 current-sensing circuit, the buttons and the connectors for the motor, the
 display and the FPGA. Figure~\ref{fig:block-diagram} shows the functional
 blocks of the system and Table~\ref{tab:components} lists the main
-components. Figure~\ref{fig:schematic} shows the complete schematic; a full-page copy is in
-Appendix~\ref{app:schematic}. The microcontroller is
+components. The complete schematic is reproduced in
+Appendix~\ref{app:schematic}; the following subsections take its blocks in
+turn and use their names. The microcontroller is
 the centre of the system: it generates or delegates the PWM signal, sets the
 direction and enable inputs of the motor driver, samples the motor current,
 counts the encoder pulses and serves the user interface. The complete pin
@@ -20,51 +21,9 @@ assignment is given in Appendix~\ref{app:pinout}.
 
 \begin{figure}[H]
     \centering
-    \begin{tikzpicture}[
-        font=\small,
-        block/.style={draw, rounded corners=2pt, minimum width=2.5cm,
-                      minimum height=0.9cm, align=center},
-        mcu/.style={block, minimum width=3.0cm, minimum height=5.1cm,
-                    fill=gray!10},
-        line/.style={-{Latex}, semithick},
-        lbl/.style={font=\scriptsize, midway, above}
-    ]
-        \node[mcu] (mcu) {STM32F407VGT6};
-
-        \node[block, right=2.4cm of mcu.north east, anchor=north west] (fpga) {Zynq-7020 PL\\PWM generator};
-        \node[block, below=0.5cm of fpga] (drv) {Motor driver\\TB6612FNG};
-        \node[block, below=0.5cm of drv] (cur) {Current sense\\INA169};
-        \node[block, below=0.5cm of cur] (enc) {Quadrature\\encoder};
-        \node[block, minimum width=1.9cm, right=0.7cm of cur] (mot) {DC gear\\motor};
-
-        \node[block, left=2.0cm of mcu.north west, anchor=north east] (oled) {OLED\\SSD1309};
-        \node[block, below=0.5cm of oled] (flash) {SPI flash\\W25Q128};
-        \node[block, below=0.5cm of flash] (btn) {4 buttons};
-        \node[block, below=0.5cm of btn] (dbg) {DAPLink\\SWD + RTT};
-
-        \draw[line] (mcu.east |- fpga) -- node[lbl] {USART2} (fpga);
-        \draw[line] (mcu.east |- drv) -- node[lbl] {PWM, dir, enable} (drv);
-        \draw[line] (cur) -- node[lbl] {ADC1\_IN0} (mcu.east |- cur);
-        \draw[line] (enc) -- node[lbl] {TIM4 A/B} (mcu.east |- enc);
-        \draw[line] (fpga) -- node[font=\scriptsize, midway, right] {PWM} (drv);
-        \draw[line] (drv.east) -| (mot.north);
-        \draw[line] (mot.west) -- (cur.east);
-        \draw[line] (mot.south) |- (enc.east);
-
-        \draw[line] (mcu.west |- oled) -- node[lbl] {I\textsuperscript{2}C1} (oled);
-        \draw[line, {Latex}-{Latex}] (mcu.west |- flash) -- node[lbl] {SPI1} (flash);
-        \draw[line] (btn) -- node[lbl] {GPIO} (mcu.west |- btn);
-        \draw[line, {Latex}-{Latex}] (dbg) -- node[lbl] {SWD} (mcu.west |- dbg);
-    \end{tikzpicture}
+    \includegraphics[width=\textwidth]{../Chart/block_diagram.pdf}
     \caption{Functional block diagram of the system.}
     \label{fig:block-diagram}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\textwidth]{../PCB/schemetic.pdf}
-    \caption{Schematic of the carrier board.}
-    \label{fig:schematic}
 \end{figure}
 
 \begin{table}[H]
@@ -82,8 +41,8 @@ assignment is given in Appendix~\ref{app:pinout}.
         Configuration memory & W25Q128, \SI{128}{\mega\bit} NOR flash & SPI1 \\
         Display          & SSD1309 OLED, \num{128}$\times$\num{64} pixels & I\textsuperscript{2}C1, address \code{0x3C} \\
         User input       & 4 push buttons (Up, Down, Return, Enter) & GPIO, active low \\
-        PWM co-processor & Zynq-7020 (XC7Z020-CLG484), Smart Zynq SP2 board & USART2, \num{115200} 8N1 \\
-        Debug            & DAPLink probe, SEGGER RTT & SWD \\
+        PWM co-processor & Smart Zynq SP2 board (Zynq-7020) & USART2, \num{115200} 8N1 \\
+        Debug            & H7-TOOL (CMSIS-DAP probe), SEGGER RTT & SWD \\
         \bottomrule
     \end{tabular}
     \caption{Main components of the system.}
@@ -106,7 +65,7 @@ through the shunt resistor of the current-sensing circuit. Motor and logic
 therefore share one \SI{5}{\volt} source, which is adequate for the small
 gear motor used here.
 
-\subsection{Motor Driver Stage}
+\subsection{Motor Driver}
 The motor is driven by a TB6612FNG, a dual MOSFET H-bridge of which only
 channel~A is used. Table~\ref{tab:driver-pins} shows its connections. The
 power supply of the bridge (VM) is the \SI{5}{\volt} rail taken after the
@@ -154,7 +113,7 @@ keep switching losses low, and preserving fine duty-cycle resolution on TIM3
 (\SI{0.012}{\percent} at \SI{10}{\kilo\hertz} and \SI{0.024}{\percent} at
 \SI{20}{\kilo\hertz}).
 
-\subsection{Current Sensing Chain}
+\subsection{Current Detection}
 The motor current is measured on the high side, between the \SI{5}{\volt}
 rail and the supply pin of the H-bridge, with an INA169 current monitor.
 High-side sensing leaves the ground of the motor driver undisturbed and also
@@ -209,8 +168,18 @@ related by
                      = N \cdot \SI{26}{\micro\ampere} .
     \label{eq:adc-counts}
 \end{equation}
-The protection thresholds are defined in ADC counts. Table~\ref{tab:thresholds}
-gives the corresponding voltages and currents.
+This is the ideal relation. On the board, the output of the stage is
+\SI{0.83}{\volt} with no motor current, measured at the ADC pin with the motor
+disabled, which corresponds to an offset of $N_0 \approx \num{1030}$ counts.
+The current is therefore
+\begin{equation}
+    I_\mathrm{motor} = (N - N_0) \cdot \SI{26}{\micro\ampere} ,
+    \label{eq:adc-offset}
+\end{equation}
+and the usable range is reduced to about \SI{80}{\milli\ampere}. The
+protection thresholds are defined in raw ADC counts, without subtracting the
+offset. Table~\ref{tab:thresholds} gives the corresponding voltages and
+currents.
 
 \begin{table}[H]
     \centering
@@ -219,11 +188,11 @@ gives the corresponding voltages and currents.
         \toprule
         \textbf{Threshold} & \textbf{ADC counts} & \textbf{Voltage at the ADC} & \textbf{Motor current} \\
         \midrule
-        Start-up (first \SI{2}{\second}) & \num{3800} & \SI{3.06}{\volt} & \SI{98.8}{\milli\ampere} \\
-        Running                          & \num{3200} & \SI{2.58}{\volt} & \SI{83.2}{\milli\ampere} \\
+        Start-up (first \SI{2}{\second}) & \num{3800} & \SI{3.06}{\volt} & \SI{72}{\milli\ampere} \\
+        Running                          & \num{3200} & \SI{2.58}{\volt} & \SI{56}{\milli\ampere} \\
         \bottomrule
     \end{tabular}
-    \caption{Overcurrent thresholds.}
+    \caption{Overcurrent thresholds; the current includes the offset correction of Equation~\eqref{eq:adc-offset}.}
     \label{tab:thresholds}
 \end{table}
 
@@ -248,9 +217,33 @@ to the \SI{3.3}{\volt} rail clamp the voltage at the ADC pin and limit the
 current into the clamp. A current above the full scale therefore reads as
 the maximum code, which is above both thresholds and trips the protection.
 
-\subsection{Encoder Interface}
+\subsection{Core Module Headers}
 
-The motor carries a quadrature encoder with \num{13} lines per revolution of
+The headers H1 and H2 carry all signals between the carrier and the core
+module, together with the \SI{5}{\volt} supply that goes to the module and
+the \SI{3.3}{\volt} supply that comes back from it. The pin assignment is
+listed in Appendix~\ref{app:pinout}. The SPI flash sits on the core module
+and therefore does not appear on the carrier schematic:
+the W25Q128 configuration flash is connected to SPI1: PA5 (SCK), PA6 (MISO),
+PA7 (MOSI), with PA4 used as a software-controlled chip select. The bus runs
+in SPI mode~0 (CPOL~=~0, CPHA~=~0), MSB first, at
+$\SI{84}{\mega\hertz}/8 = \SI{10.5}{\mega\hertz}$.
+
+\subsection{Keys}
+
+The four push buttons (Up, Down, Return, Enter) connect PE9 to PE12 to ground.
+The inputs use the internal pull-up resistors of the microcontroller, so a
+pressed button reads low; debouncing is done in firmware
+(Section~\ref{sec:firmware}).
+
+\subsection{Connectors}
+
+The connector block of the schematic holds the connections to the boards and
+parts that are not mounted on the carrier: the motor with its encoder, the
+display, the FPGA board and the jumper that selects the PWM source of the
+motor driver.
+
+\paragraph{Motor and encoder.} The motor carries a quadrature encoder with \num{13} lines per revolution of
 the motor shaft, ahead of the 1:90 gearbox. Its two channels A and B are
 connected to PD12 and PD13, the channel~1 and channel~2 inputs of TIM4, with
 the internal pull-ups enabled. TIM4 runs in hardware encoder mode and counts
@@ -266,17 +259,28 @@ motor connector, which also carries the two motor terminals and ground. Its
 outputs therefore already have the logic level of the microcontroller and
 are connected to the timer inputs directly.
 
-\subsection{Memory, Display and FPGA Interfaces}
+\paragraph{Display.} The SSD1309 is connected to I2C1 on PB6 (SCL) and PB7
+(SDA) at \SI{400}{\kilo\hertz}, with \num{7}-bit address \code{0x3C}, through
+a four-pin connector with SDA, SCL, \SI{3.3}{\volt} and ground. The carrier has
+no pull-up resistors on the
+I\textsuperscript{2}C lines because the \num{2.42}-inch SSD1309 OLED module
+already integrates \SI{4.7}{\kilo\ohm} pull-up resistors (R2 and R3) to
+\SI{3.3}{\volt} on both SCL and SDA, as shown in Figure~\ref{fig:oled-pullup}.
+The firmware also keeps the internal weak pull-ups of PB6 and PB7
+($\approx \SI{40}{\kilo\ohm}$) enabled so that the bus does not float if the
+display is unplugged; with the display connected, the parallel combination
+gives an effective pull-up resistance of about \SI{4.2}{\kilo\ohm}, well suited
+for \SI{400}{\kilo\hertz} Fast-mode operation.
 
-\textbf{SPI flash.} The W25Q128 is connected to SPI1: PA5 (SCK), PA6 (MISO),
-PA7 (MOSI), with PA4 used as a software-controlled chip select. The bus runs
-in SPI mode~0 (CPOL~=~0, CPHA~=~0), MSB first, at
-$\SI{84}{\mega\hertz}/8 = \SI{10.5}{\mega\hertz}$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{../Photo/oled_i2c_pullup.png}
+    \caption{On-board I\textsuperscript{2}C pull-up resistors of the OLED module.}
+    \label{fig:oled-pullup}
+\end{figure}
 
-\textbf{OLED display.} The SSD1309 is connected to I2C1 on PB6 (SCL) and PB7
-(SDA) at \SI{400}{\kilo\hertz}, with \num{7}-bit address \code{0x3C}.
-
-\textbf{FPGA link.} USART2 connects the microcontroller to the PL of the Zynq
+\paragraph{FPGA.} The FPGA board is connected through a four-pin connector
+with TX, RX, the FPGA PWM signal and ground. USART2 connects the microcontroller to the PL of the Zynq
 board: PD5 (TX) goes to pin~1 of connector J6 of the Smart Zynq SP2 board
 (FPGA pin U22) and PD6 (RX) comes from pin~2 (FPGA pin T22). The PWM output of
 the FPGA is on pin~3 of J6 (FPGA pin W22) and goes to the PWM input of the
@@ -284,53 +288,30 @@ motor driver. The I/O bank of J6 is powered at \SI{3.3}{\volt}, the same level
 as the microcontroller, so no level shifting is needed; the two boards share
 a common ground.
 
-On the carrier, the display and the FPGA each have a four-pin connector:
-SDA, SCL, \SI{3.3}{\volt} and ground for the display; TX, RX, the FPGA PWM
-signal and ground for the FPGA. The carrier has no pull-up resistors on the
-I2C lines.
-
-% 还缺: I2C 上拉在哪里 (OLED 模块上?) 以及阻值. 另外 W25Q128 在原理图上没有出现,
-%   PA4-PA7 在底板上也没有连线, 所以上面写的是 "flash 在核心板上", 请确认.
-\todo[State where the I2C pull-up resistors are and their value]
-
-\subsection{Clock}
-
-The system clock is \SI{168}{\mega\hertz}, generated by the PLL from the
-internal \SI{16}{\mega\hertz} RC oscillator (HSI): the input is divided by
-$M = 8$ to \SI{2}{\mega\hertz}, multiplied by $N = 168$ to a VCO frequency of
-\SI{336}{\mega\hertz}, and divided by $P = 2$. The bus clocks are
-\SI{168}{\mega\hertz} for AHB, \SI{42}{\mega\hertz} for APB1 and
-\SI{84}{\mega\hertz} for APB2, the maximum allowed on each bus; the timers on
-APB1, including TIM3 and TIM4, are clocked at \SI{84}{\mega\hertz}. The flash
-access time is set to five wait states, as required at this frequency.
-
-The clock driver also supports the external crystal (HSE) as PLL source, but
-the firmware currently selects the HSI, because the HSE configuration has not
-yet been validated on the PCB. The consequence is a lower frequency accuracy:
-the HSI is factory-trimmed to about \SI{1}{\percent}, which directly affects
-the PWM frequency and the UART baud rate. A \SI{1}{\percent} baud-rate error
-is well within the tolerance of an 8N1 UART link.
-
 \subsection{PCB Layout}
 The carrier is a two-layer board. Figure~\ref{fig:pcb} shows the two copper
-layers.
+layers and a Rev.~2 board right after assembly, with the motor and the display
+mounted.
 
-\begin{figure}[H]
+\begin{figure}[tbp]
     \centering
-    \begin{subfigure}{0.49\textwidth}
+    \begin{subfigure}[b]{0.29\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{../PCB/top.png}
+        \includegraphics[height=4.6cm]{../PCB/top.png}
         \caption{Top layer.}
-        \label{fig:pcb-top}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}{0.49\textwidth}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.29\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{../PCB/buttom.png}
+        \includegraphics[height=4.6cm]{../PCB/buttom.png}
         \caption{Bottom layer.}
-        \label{fig:pcb-bottom}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.37\textwidth}
+        \centering
+        \includegraphics[height=4.6cm]{../Photo/pcb_rev2_assembled.jpg}
+        \caption{Assembled Rev.~2 board.}
+        \label{fig:pcb-assembled}
     \end{subfigure}
-    \caption{Copper layers of the carrier board.}
+    \caption{Copper layers and assembled carrier board.}
     \label{fig:pcb}
 \end{figure}
 
@@ -348,15 +329,62 @@ layers.
           USB connector. The INA169 sits beside the shunt, so the two sense
           traces are short.
     \item \textbf{Mechanics.} The core module sits in the centre on its two
-          headers, the four buttons in one corner. A cut-out and four
+          headers, the four buttons in one corner. A cut-out and two
           positioning holes hold the motor, and four mounting holes are
           placed at the corners.
 \end{itemize}
 
-% 上面的布局描述是我从两张铜层图上读出来的, 请对照实际板子确认, 尤其是
-%   "开槽和定位孔是用来固定电机的" 这一条. 还可以补: 板子尺寸, 板厂和工艺.
-\todo[Add the board dimensions and a photograph of the assembled board]
+\subsection{Board Bring-up and Hardware Revision}
 
-\subsection{Board Bring-up with the ST HAL}
-% 写什么: 上板后用 HAL 重新验证的结果, 相对面包板的改进, 发现并修掉的硬件问题.
-\todo
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Photo/pcb_rev1_top.jpg}
+        \caption{Rev.~1, top.}
+        \label{fig:pcb-rev1-top}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Photo/pcb_rev1_bottom.jpg}
+        \caption{Rev.~1, bottom.}
+        \label{fig:pcb-rev1-bottom}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Photo/pcb_rev2_top.jpg}
+        \caption{Rev.~2, top.}
+        \label{fig:pcb-rev2-top}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Photo/pcb_rev2_bottom.jpg}
+        \caption{Rev.~2, bottom.}
+        \label{fig:pcb-rev2-bottom}
+    \end{subfigure}
+    \caption{Fabricated carrier boards (Rev.~1 and Rev.~2).}
+    \label{fig:pcb-revisions}
+\end{figure}
+
+The carrier board was fabricated in two revisions (Figure~\ref{fig:pcb-revisions}).
+Bring-up of Rev.~1 with the ST HAL firmware confirmed the power path, the
+motor drive, the encoder and the display, and led to four changes in Rev.~2:
+
+\begin{itemize}[nosep]
+    \item \textbf{USB Type-C orientation.} The receptacle \code{USB1} faced
+          inward on Rev.~1; Rev.~2 turns it by \SI{180}{\degree} towards the
+          board edge.
+    \item \textbf{Button layout.} The menu needs only four actions, so the
+          five buttons in a cross became a $2 \times 2$ grid with silkscreen
+          icons, freeing one GPIO.
+    \item \textbf{ADC input clamping.} A \SI{1}{\kilo\ohm} series resistor and
+          a Schottky diode to \SI{3.3}{\volt} keep \code{ADC1\_IN0} within
+          its rating during stall-current transients.
+    \item \textbf{Display header and silkscreen.} A second OLED header
+          (\code{OLED2}) opposite \code{OLED1} gives more mounting options,
+          and colour-coded pin labels ease assembly and probing.
+\end{itemize}
+

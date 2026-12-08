@@ -4,6 +4,18 @@
 \section{Pin Assignment}
 \label{app:pinout}
 
+Figure~\ref{fig:pinmap} shows the package-level pin configuration of the
+STM32F407VGT6 microcontroller, and Table~\ref{tab:pinout} summarizes each
+signal by peripheral. Table~\ref{tab:fpga-pinout} lists the corresponding pins
+on the Zynq-7020 FPGA board.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{../Photo/project_pinmap.png}
+    \caption{STM32F407VGT6 LQFP100 pin configuration.}
+    \label{fig:pinmap}
+\end{figure}
+
 \begin{table}[H]
     \centering
     \small
@@ -59,12 +71,3 @@ Figure~\ref{fig:schematic-full} reproduces the schematic of the carrier board at
     \caption{Schematic of the carrier board, full page.}
     \label{fig:schematic-full}
 \end{figure}
-
-\clearpage
-\section{Source Code}
-\label{app:source}
-% 仓库里有 ../Photo/QRcode_github.png, 但我没法确认它指向的是不是这个仓库, 所以没有插入.
-%   确认后可以加: \includegraphics[width=0.25\textwidth]{../Photo/QRcode_github.png}
-
-The complete source code of the firmware and of the FPGA design is available
-at \url{https://github.com/haoyibits/EFES-Motor-Controller}.

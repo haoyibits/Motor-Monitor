@@ -1,110 +1,252 @@
 \section{Testing and Results}
 \label{sec:results}
 
-\subsection{Host Unit Tests}
-\label{sec:host-tests}
+\subsection{PWM Output}
+\label{sec:results-pwm}
 
-The parts of the firmware that do not depend on the hardware are tested on
-the development PC. The tests are plain C programs with assertions, compiled
-with the host compiler from the same source files as the firmware and run
-through CTest. Table~\ref{tab:host-tests} lists them; all four pass.
+The two PWM outputs were measured with the DSLogic Plus, with the output
+source set to \emph{Auto} so that the microcontroller (PB4) and the FPGA
+generate the same waveform at the same time. A PWM decoder of the analyser
+reports the period and the duty cycle of every cycle. The analyser samples
+at \SI{20}{MS/s}, so each edge is placed to within \SI{50}{ns}, which is
+\SI{0.25}{\percent} of the shortest period of \SI{20}{\micro\second}. The
+values below are means over all cycles of a capture, which reduces this
+quantisation further.
+Figure~\ref{fig:pwm-capture} shows three set points across the frequency
+range, with the FPGA output in the upper row and the microcontroller output
+in the lower row of each capture; Table~\ref{tab:pwm-results} gives the mean
+of the decoded cycles.
+
+\begin{figure}[tbp]
+    \centering
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[width=0.9\textwidth]{../Photo/pwm_5khz_20.png}
+        \caption{\SI{5}{\kilo\hertz}, \SI{20}{\percent}.}
+    \end{subfigure}
+
+    \vspace{0.6em}
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[width=0.9\textwidth]{../Photo/pwm_20khz_50.png}
+        \caption{\SI{20}{\kilo\hertz}, \SI{50}{\percent}.}
+    \end{subfigure}
+
+    \vspace{0.6em}
+    \begin{subfigure}{\textwidth}
+        \centering
+        \includegraphics[width=0.9\textwidth]{../Photo/pwm_50khz_80.png}
+        \caption{\SI{50}{\kilo\hertz}, \SI{80}{\percent}.}
+    \end{subfigure}
+    \caption{PWM outputs at three set points.}
+    \label{fig:pwm-capture}
+\end{figure}
 
 \begin{table}[H]
     \centering
     \small
-    \begin{tabular}{@{}lp{0.68\textwidth}@{}}
+    \begin{tabular}{@{}rr rr rr@{}}
         \toprule
-        \textbf{Test} & \textbf{What it checks} \\
+        \multicolumn{2}{c}{\textbf{Set}} &
+        \multicolumn{2}{c}{\textbf{FPGA}} &
+        \multicolumn{2}{c}{\textbf{Microcontroller}} \\
+        \cmidrule(r){1-2}\cmidrule(lr){3-4}\cmidrule(l){5-6}
+        Frequency & Duty & Period & Duty & Period & Duty \\
         \midrule
-        \code{test\_app\_core} &
-        Event queue: first-in first-out order, refusal of a push when full,
-        overflow counter. Motor state machine: STOPPED, STARTING and RUNNING
-        transitions, threshold switching, and a start-up window that spans
-        the wrap-around of the \num{32}-bit millisecond counter \\
-        \code{test\_fpga\_protocol} &
-        Frame encoder: every byte of the reference frame (\SI{20}{\kilo\hertz},
-        \SI{37.5}{\percent}, sequence \code{2A}), CRC value \code{0xC271},
-        refusal of a frequency or duty cycle out of range \\
-        \code{test\_encoder} &
-        Encoder driver: counter wrap-around in both directions, accumulated
-        position, fractional speed in rpm, direction equal to zero without movement \\
-        \code{test\_pid\_controller} &
-        Positional PID controller: exact P+I+D formula, output saturation and
-        integral anti-windup, deadband and reset behaviour, closed-loop speed
-        and bidirectional (signed-output) convergence on simulated plants, and
-        \num{64}-sample trace ring-buffer wrap-around and Y-axis auto-scaling \\
+        \SI{5}{\kilo\hertz}  & \SI{20}{\percent} & \SI{200.0}{\micro\second} & \SI{20.00}{\percent} & \SI{200.4}{\micro\second} & \SI{20.00}{\percent} \\
+        \SI{20}{\kilo\hertz} & \SI{50}{\percent} & \SI{50.0}{\micro\second}  & \SI{50.00}{\percent} & \SI{50.1}{\micro\second} & \SI{50.05}{\percent} \\
+        \SI{50}{\kilo\hertz} & \SI{80}{\percent} & \SI{20.0}{\micro\second}  & \SI{80.00}{\percent} & \SI{20.1}{\micro\second} & \SI{80.04}{\percent} \\
         \bottomrule
     \end{tabular}
-    \caption{Host unit tests.}
-    \label{tab:host-tests}
+    \caption{Set and measured PWM parameters.}
+    \label{tab:pwm-results}
 \end{table}
 
-The encoder test runs the real register-level driver, not a model of it: the
-driver receives a pointer to the timer, and the test passes a
-\code{TIM\_TypeDef} structure allocated on the stack instead of the address of
-TIM4. The test then writes the counter field of this structure to simulate
-rotation, and reads back the registers that the driver has configured. The
-reference frame of the protocol test is the same one used by the testbench of
-the FPGA (Section~\ref{sec:fpga}), which ties the two implementations of the
-protocol to a common vector.
+The duty cycle of both outputs matches the set value to within
+\SI{0.05}{\percent}, which is the resolution of the measurement. The period
+of the FPGA output is exact at every set point. The period of the
+microcontroller output is consistently about \SI{0.2}{\percent} longer:
+\SI{200.4}{\micro\second} instead of \SI{200}{\micro\second} at
+\SI{5}{\kilo\hertz}, and \SI{50.1}{\micro\second} instead of
+\SI{50}{\micro\second} at \SI{20}{\kilo\hertz}. The timer settings cannot be
+the cause, because both periods are whole numbers of timer counts
+(\num{16800} and \num{4200} counts at \SI{84}{\mega\hertz}); and since the
+FPGA output, which is clocked by a crystal, measures exactly, the analyser
+is not the cause either. The deviation is the frequency error of the internal
+RC oscillator that clocks the microcontroller (Section~\ref{sec:firmware}),
+and it is well within its \SI{1}{\percent} specification.
 
-\subsection{PWM Output}
-% 写什么: 示波器实测 PB4 (STM32) 和 FPGA 输出的波形, 设定值对比实测的频率和占空比.
-\todo[Add oscilloscope captures of the PWM output and a table of set versus measured frequency and duty cycle]
+This comparison also exposed a firmware fault. In the first measurement at
+\SI{50}{\kilo\hertz}, the FPGA output changed to the new frequency while the
+microcontroller output stayed at \SI{20}{\kilo\hertz}. A confirmed edit only
+updated the stored configuration: the duty cycle was picked up by the
+periodic control update, which also sends the FPGA frame, but the timer
+period was programmed only when the whole configuration was applied. A
+frequency edit now applies the configuration at once, and the measurements
+above were taken after the fix.
 
 \subsection{Current Measurement and Overcurrent Protection}
 \label{sec:results-current}
-% 写什么: 电流测量精度 (对比万用表), 过流触发的响应时间, 触发时的波形.
-% 下面两张图是仓库里已有的 MATLAB 频谱图. 采集条件 (怎么导出的原始 ADC 数据,
-%   采样率, 点数, 电机负载) 和对谱线的解释需要你补充.
 
-Figures~\ref{fig:spectrum-50} and~\ref{fig:spectrum-80} show the frequency
-spectrum of the raw ADC samples of the current signal, before averaging, with
-the motor driven at \SI{20}{\kilo\hertz} and a duty cycle of
-\SI{50}{\percent} and \SI{80}{\percent}. Besides the low-frequency component
-that carries the average current, the spectra contain narrow lines at
-multiples of \SI{40}{\kilo\hertz}: at \SI{40}{\kilo\hertz},
-\SI{120}{\kilo\hertz} and \SI{200}{\kilo\hertz} for a duty cycle of
-\SI{50}{\percent}, with additional lines at \SI{80}{\kilo\hertz} and
-\SI{160}{\kilo\hertz} for \SI{80}{\percent}. All these lines fall on multiples of twice
-the PWM frequency, which points to the switching of the driver as their
-origin. This high-frequency content is the reason why the protection compares
-an average of \num{100} samples, and not single samples, with the threshold.
+To see what the ADC actually samples, the spectrum of the raw samples was
+measured. The samples were read from the DMA buffer of the running firmware through the
+debug probe. For each snapshot, a script stops the DMA stream so that the
+\num{200}-sample buffer stops changing, reads it together with the transfer
+counter (which gives the position of the oldest sample), and restarts the DMA
+and the ADC; the processor is never halted. Thirty snapshots were taken with
+the motor running unloaded at \SI{20}{\kilo\hertz}, for a duty cycle of
+\SI{50}{\percent} and \SI{80}{\percent}. Each snapshot covers
+\SI{381}{\micro\second} at the sample rate of \SI{525}{\kilo\hertz}
+(Section~\ref{sec:adc-dma}), which gives a frequency resolution of
+\SI{2.6}{\kilo\hertz} up to the Nyquist frequency of \SI{262}{\kilo\hertz}.
+The mean of each snapshot was removed, a Hann window applied, and the
+amplitude spectra of the thirty snapshots averaged
+(Figure~\ref{fig:spectrum}).
 
-\begin{figure}[H]
+\begin{figure}[tbp]
     \centering
-    \begin{subfigure}{0.49\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{../Chart/20kHz_50.pdf}
-        \caption{Duty cycle \SI{50}{\percent}.}
-        \label{fig:spectrum-50}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}{0.49\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{../Chart/20kHz_80.pdf}
-        \caption{Duty cycle \SI{80}{\percent}.}
-        \label{fig:spectrum-80}
-    \end{subfigure}
-    \caption{Spectrum of the sampled current signal with a \SI{20}{\kilo\hertz} PWM.}
+    \includegraphics[width=0.85\textwidth]{../Chart/adc_spectrum_20khz.pdf}
+    \caption{Spectrum of the raw ADC samples at a \SI{20}{\kilo\hertz} PWM.}
     \label{fig:spectrum}
 \end{figure}
 
-\todo[Describe how the samples were acquired and explain the position of the spectral lines; add the measured accuracy of the current reading and the measured reaction time of the protection]
+Both spectra are dominated by the PWM frequency: the current ripple has its
+fundamental at \SI{20}{\kilo\hertz}, with an amplitude of about
+\SI{105}{\milli\volt} at \SI{50}{\percent} and \SI{74}{\milli\volt} at
+\SI{80}{\percent}. The harmonics follow the duty cycle as expected for a
+pulse-width-modulated waveform. At \SI{50}{\percent} the waveform is
+symmetric, so the odd harmonics (\SIlist{60;100;140;180}{\kilo\hertz}) remain
+and the even ones nearly vanish. At \SI{80}{\percent} the even harmonics
+appear, the largest at \SI{40}{\kilo\hertz} with \SI{37}{\milli\volt}. All
+lines above \SI{20}{\kilo\hertz} decay quickly because of the
+\SI{2.6}{\kilo\hertz} analog filter (Section~\ref{sec:hardware}), and no line
+is visible near the Nyquist frequency, so aliasing is negligible.
+
+The ripple of about \SI{0.1}{\volt} amplitude, about \num{125} counts, is
+what a single sample would add to the measurement. Averaging \num{100}
+samples, about \SI{190}{\micro\second} or almost four PWM periods, strongly
+attenuates it.
+This is why the protection compares the average, and not single samples,
+with the threshold.
+
+Figure~\ref{fig:overcurrent-trip} shows the protection tripping when the
+motor is stalled by hand while running at \SI{20}{\kilo\hertz}. The upper
+trace is the enable signal of the driver (PE7, \SI{2}{\volt}/div) and the
+lower trace is the voltage at the ADC pin (PA0, \SI{1}{\volt}/div), at
+\SI{20}{\milli\second}/div. The H7-TOOL oscilloscope sampled at
+\SI{50}{\kilo\hertz}, below twice the PWM frequency, so the ripple in the
+capture is aliased; only its envelope and the trip instant are meaningful. At the start of the capture, the signal sits at
+about \SIrange{1.5}{1.9}{\volt}, with the PWM ripple on top. As the rotor slows down,
+the back-EMF of the motor falls and the current rises over several tens of
+milliseconds. The protection trips when the mean of the signal reaches about
+\SI{2.6}{\volt}, in agreement with the running threshold of \num{3200}
+counts (\SI{2.58}{\volt}, Table~\ref{tab:thresholds}). The firmware then
+pulls the enable low, and the signal drops at once to the zero-current level
+of \SI{0.83}{\volt}.
+
+The detection latency of the firmware is about \SI{3}{\milli\second}: the
+average is updated every \SI{190}{\micro\second}, compared with the
+threshold every millisecond, and three consecutive hits are required. At
+\SI{20}{\milli\second} per division, the capture cannot resolve this
+latency, but it shows that the latency is short compared with the rise of
+the stall current, which is set by the mechanics of the motor.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=\textwidth]{../Photo/overcurrent_trip.png}
+    \caption{Overcurrent trip during a stall.}
+    \label{fig:overcurrent-trip}
+\end{figure}
 
 \subsection{Speed Measurement and Control}
-% 写什么: 编码器测速精度 (对比转速表或示波器测编码器频率), PID 阶跃响应 (如果实现了).
-\todo
+\label{sec:results-pid}
+
+The speed loop was recorded from the firmware itself. Each \SI{100}{ms}
+control update stores the setpoint, the measured speed and the duty cycle in
+a 64-entry ring buffer, which is also the data behind the curve on the OLED.
+A script on the host polled this buffer through the debug probe every
+\SI{0.5}{s}, without halting the CPU, and appended the new entries to a file, so
+the record is not limited to the \SI{6.4}{s} the buffer holds. The motor
+ran with the default gains of Table~\ref{tab:pid-defaults}. It was started
+unloaded with a target of \SI{50}{\percent} (\SI{65}{rpm}), and the target was
+raised to \SI{80}{\percent} (\SI{104}{rpm}) after about \SI{18}{s}. From
+\SI{27}{s} on, the output shaft was braked by hand. Figure~\ref{fig:pid-step}
+shows the \num{720} samples of the run. No sample is recorded while the motor
+is stopped. The shaded interval after the trip at \SI{28.4}{s} is therefore
+not measured but set to the configured restart delay of \SI{3}{s}, and the
+later samples are shifted by this amount.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../Chart/pid_step.pdf}
+    \caption{Speed-loop response to setpoint steps and load.}
+    \label{fig:pid-step}
+\end{figure}
+
+Because of the setpoint ramp (Section~\ref{sec:pid-control}), neither change
+is a true step for the controller: the setpoint rises by \SI{6.5}{rpm} per
+update and reaches its final value after \SI{1.0}{s} and \SI{0.5}{s}. The
+measured speed follows the ramp with a lag of about two updates and stays
+within \SI{2}{\percent} of the target from \SI{1.9}{s} and \SI{1.1}{s} after
+the change. Neither step overshoots by more than \SI{1.5}{rpm}, which is within the
+steady-state ripple. One count of the speed reading corresponds to
+$60/(N_\mathrm{rev}\cdot\SI{0.1}{s}) \approx \SI{0.13}{rpm}$. In steady
+state the mean speed equals the target within \SI{0.1}{rpm}, which the
+integral term guarantees, and the standard deviation is \SI{0.4}{rpm} at
+\SI{65}{rpm} and \SI{0.6}{rpm} at \SI{104}{rpm}. The steady duty cycles of
+\SI{57.7}{\percent} and \SI{85.4}{\percent} show how much margin is left:
+above about \SI{125}{rpm} the unloaded motor would saturate the output.
+
+The first time the shaft was braked, the controller raised the duty cycle
+to \SI{100}{\percent} while the speed fell to \SI{92}{rpm}, and the motor
+current crossed the running threshold. The overcurrent protection tripped,
+and after the restart delay of \SI{3}{s} the automatic restart
+(Section~\ref{sec:motor}) brought the motor back through the STARTING
+state. Because the restart resets the PID controller and
+the setpoint ramp, the speed rose again from zero along the ramp, without the
+integrator wind-up of the stall, and stayed within \SI{2}{\percent} of the
+target \SI{2.2}{s} after the restart. Under the lighter braking that
+followed, the duty cycle rose to at most \SI{95}{\percent} and the speed
+stayed between \SI{98.5}{rpm} and \SI{110.2}{rpm}. The upper value is the
+overshoot when the brake is released. In this phase \num{31} of \num{411}
+samples lie outside the \SI{2}{\percent} band.
 
 \subsection{FPGA Link}
-% 写什么: FPGA 输出 PWM 的实测波形, 逻辑分析仪抓到的请求帧和响应帧.
-\todo
+\label{sec:results-fpga}
 
-\subsection{Hardware Validation Checklist}
-% 写什么: 在最后一列填每项的结果 (Pass / Fail / Not tested) 和日期.
+The PWM that the FPGA generates from the received frames was already compared
+with the set values in Section~\ref{sec:results-pwm}. To check the link
+itself, the logic analyser decoded both directions of the UART at
+\SI{115200}{baud} while a new duty cycle was confirmed in the menu.
+Figure~\ref{fig:fpga-link} shows the request and the response.
 
-Changes that touch the drivers, the protection or the storage are validated
-on the board with the checklist of Table~\ref{tab:checklist}.
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=\textwidth]{../Photo/fpga_link_frames.png}
+    \caption{SET\_PWM request and ACK on the UART link.}
+    \label{fig:fpga-link}
+\end{figure}
+
+The request is the 15-byte frame of Table~\ref{tab:frame}:
+\texttt{AA 55 01 01 07 52 20 4E 00 00 F4 01 01 AD 0E}, that is version 1,
+command SET\_PWM, a 7-byte payload, sequence number \texttt{0x52}, a frequency
+of \SI{20000}{Hz}, a duty cycle of 500 per mille (\SI{50}{\percent}) and the enable flag,
+followed by the CRC \texttt{0x0EAD}, which matches the CRC-16/CCITT-FALSE
+computed from the version byte to the flags byte. The FPGA answers with the 7-byte response of
+Table~\ref{tab:response}: \texttt{AA 55 01 00 52 1B 81}, i.e.\ status
+\texttt{00} (success), the echoed sequence number \texttt{0x52} and the CRC
+\texttt{0x811B}, which matches the value computed from its version byte to its sequence byte. The
+response starts directly after the last byte of the request, with no gap
+visible at this time scale. The request takes \SI{1.3}{ms} on the line
+($15 \times 10$ bits at \SI{115200}{baud}) and the response \SI{0.6}{ms}, so
+one update of the FPGA configuration completes in under \SI{2}{ms}. The
+microcontroller does not evaluate the response yet
+(Section~\ref{sec:limitations}).
+
+\subsection{Robustness Tests}
+
+Besides the functional measurements above, the fault handling of the firmware
+was tested on the board with the cases of Table~\ref{tab:robustness}.
 
 \begin{table}[H]
     \centering
@@ -113,21 +255,20 @@ on the board with the checklist of Table~\ref{tab:checklist}.
         \toprule
         \textbf{No.} & \textbf{Test} & \textbf{Result} \\
         \midrule
-        1  & Boot with valid and with erased flash; the motor must stay disabled & \\
-        2  & Navigate to PWM Control and PID Control; verify the inline and full-screen PID curves & \\
-        3  & For each value window: Up and Down, commit with Enter, cancel with Return, cancel by timeout & \\
-        4  & Set a restart delay above \SI{32767}{\milli\second} and reboot; the value must persist & \\
-        5  & Select the Off, Auto, STM32 and FPGA outputs; check enable and direction & \\
-        6  & Cause an overcurrent; check the fault, restart and maximum-attempts notifications & \\
-        7  & Hold each button; check debounce, repeat rate and responsiveness & \\
-        8  & Disconnect the display and the flash separately; the system must start and stay responsive & \\
-        9  & Force a stuck I2C bus (SDA low); check the recovery clock pulses & \\
-        10 & Turn the encoder through the counter wrap-around in both directions; check the speed & \\
-        11 & Test the HSI and the HSE clock configuration & \\
+        1 & Boot with valid and with erased flash; with erased flash the motor must stay disabled & Pass \\
+        2 & Select the Off, Auto, STM32 and FPGA outputs; check enable and direction & Pass \\
+        3 & Cause an overcurrent; check the fault, restart and maximum-attempts notifications & Pass \\
+        4 & Hold each button; check debounce, repeat rate and responsiveness & Pass \\
+        5 & Disconnect the display and the flash separately; the system must start and stay responsive & Pass \\
+        6 & Force a stuck I2C bus (SDA low); check the recovery clock pulses & Pass \\
+        7 & Turn the encoder through the counter wrap-around in both directions; check the speed & Pass \\
         \bottomrule
     \end{tabular}
-    \caption{Hardware validation checklist.}
-    \label{tab:checklist}
+    \caption{Robustness tests on the board.}
+    \label{tab:robustness}
 \end{table}
 
-\todo[Fill in the result column]
+All seven cases passed. In particular, a missing display or flash chip and a
+stuck I2C bus do not block the main loop, so motor control and overcurrent
+protection keep running when a peripheral fails.
+
