@@ -2,7 +2,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "固件：配置 Debug",
+            "label": "Firmware: Configure Debug",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -16,7 +16,7 @@
             "problemMatcher": []
         },
         {
-            "label": "固件：构建",
+            "label": "Firmware: Build",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -27,7 +27,7 @@
             "options": {
                 "cwd": "${workspaceFolder}/Software"
             },
-            "dependsOn": "固件：配置 Debug",
+            "dependsOn": "Firmware: Configure Debug",
             "problemMatcher": [],
             "group": {
                 "kind": "build",
@@ -35,7 +35,7 @@
             }
         },
         {
-            "label": "固件：主机测试",
+            "label": "Firmware: Host Tests",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -48,12 +48,12 @@
             "options": {
                 "cwd": "${workspaceFolder}/Software"
             },
-            "dependsOn": "固件：配置 Debug",
+            "dependsOn": "Firmware: Configure Debug",
             "problemMatcher": [],
             "group": "test"
         },
         {
-            "label": "固件：下载",
+            "label": "Firmware: Flash",
             "type": "shell",
             "command": "cmake",
             "args": [
@@ -66,11 +66,11 @@
             "options": {
                 "cwd": "${workspaceFolder}/Software"
             },
-            "dependsOn": "固件：构建",
+            "dependsOn": "Firmware: Build",
             "problemMatcher": []
         },
         {
-            "label": "固件：调试服务器",
+            "label": "Firmware: Debug Server",
             "type": "shell",
             "command": "openocd",
             "args": [
@@ -80,7 +80,7 @@
             "options": {
                 "cwd": "${workspaceFolder}/Software"
             },
-            "dependsOn": "固件：构建",
+            "dependsOn": "Firmware: Build",
             "isBackground": true,
             "problemMatcher": {
                 "owner": "openocd",
@@ -99,7 +99,7 @@
             }
         },
         {
-            "label": "报告：编译 PDF",
+            "label": "Report: Build PDF",
             "type": "shell",
             "command": "latexmk",
             "args": [
@@ -118,7 +118,7 @@
             "group": "build"
         },
         {
-            "label": "报告：清理",
+            "label": "Report: Clean",
             "type": "shell",
             "command": "latexmk",
             "args": [

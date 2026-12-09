@@ -16,7 +16,7 @@
             "gdbPath": "arm-none-eabi-gdb",
             "showDevDebugOutput": "raw",
             "runToEntryPoint": "main",
-            "preLaunchTask": "固件：构建"
+            "preLaunchTask": "Firmware: Build"
         }
     ]
 }

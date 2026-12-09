@@ -1,11 +1,11 @@
-# 通用忽略文件
+# Common ignores
 *.log
 *.tmp
 *.swp
 *.bak
 .DS_Store
 
-# 编译输出
+# Build output
 /build/
 /cmake-build-debug/
 /CLAUDE.md
@@ -20,27 +20,27 @@
 *.jou
 *.str
 
-# IDE 配置
+# IDE settings
 .idea/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/tasks.json
 
-# 其他临时文件
+# Other temporary files
 Thumbs.db
 
-# STM32 相关
+# STM32
 *.elf
 *.bin
 *.hex
 *.map
 
-# ST 官方手册体积大,只保留在本地,下载方式见 README
+# ST reference manuals are large and stay local only; see README for where to download them
 /Document/Reference_Manual/*.pdf
 
-# CLion 相关
+# CLion
 cmake-build-*/
 
-# 测试临时文件
+# Test temporary files
 /Testing/

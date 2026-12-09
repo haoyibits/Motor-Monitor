@@ -2,7 +2,7 @@
 \label{sec:firmware}
 
 \subsection{From HAL to Register-Level Drivers}
-% 还缺: HAL 版本的代码体积, 用来和下面的数字对比 (如果 HAL 工程还在).
+% Missing: code size of the HAL version, to compare with the numbers below (if the HAL project still exists).
 
 The first two firmware versions, used on the breadboard and for the bring-up
 of the PCB, were based on the ST HAL. The final firmware does not contain any
@@ -13,7 +13,7 @@ choice are the following.
 \begin{itemize}[nosep]
     \item \textbf{Control over the peripheral.} Several functions of this
           project depend on details that the HAL hides, such as the order in
-          which the ADC and the DMA stream are enabled, or the exact I2C
+          which the ADC and the DMA stream are enabled, or the exact I\textsuperscript{2}C
           receive sequence. Writing the register accesses directly makes
           these details explicit and reviewable.
     \item \textbf{Bounded execution.} Every polling loop in the drivers has an
@@ -27,14 +27,16 @@ choice are the following.
 
 The complete firmware, including the closed-loop PID controller, the vendored
 OLED menu engine and the SEGGER RTT debug channel, occupies
-\SI{99.6}{\kilo\byte} of flash (\num{96036} bytes of code and constants plus
-\num{5976} bytes of initialised data) and \SI{12.5}{\kilo\byte} of static RAM
-(\num{12848} bytes) in the debug build, which is less than \SI{10}{\percent} of
-the \SI{1}{\mega\byte} flash of the device.
+\SI{102.0}{\kilo\byte} (\SI{99.6}{\kibi\byte}) of flash (\num{96036} bytes of
+code and constants plus \num{5976} bytes of initialized data) and
+\SI{12.8}{\kilo\byte} (\SI{12.5}{\kibi\byte}) of static RAM (\num{5976} bytes
+of initialized data plus \num{6872} bytes of zero-initialized \code{.bss},
+\num{12848} bytes in total) in the debug build, which is less than
+\SI{10}{\percent} of the \SI{1}{\mega\byte} flash of the device.
 
 \subsection{Layering and Dependency Direction}
 
-The firmware is organised in layers with a single allowed dependency
+The firmware is organized in layers with a single allowed dependency
 direction, shown in Figure~\ref{fig:layers}. A layer may call the layers below
 it, never the ones above.
 
@@ -42,17 +44,29 @@ it, never the ones above.
     \centering
     \begin{tikzpicture}[
         font=\small,
-        layer/.style={draw, rounded corners=2pt, minimum width=11.5cm,
-                      minimum height=1.05cm, align=center},
+        topbox/.style={draw, rounded corners=2pt, minimum width=12.0cm,
+                       minimum height=1.0cm, align=center},
+        colbox/.style={draw, rounded corners=2pt, text width=5.4cm,
+                       minimum height=1.0cm, align=center},
         line/.style={-{Latex}, semithick}
     ]
-        \node[layer, fill=gray!10] (plat) {\textbf{Platform} --- \code{main}, event adapter, ISRs, BSP, motor service};
-        \node[layer, below=0.45cm of plat] (app) {\textbf{Application} --- event queue, motor state, PID controller, config service, UI model, menu tree};
-        \node[layer, below=0.45cm of app] (dev) {\textbf{Device drivers} --- SSD1309, W25Q128, button, encoder};
-        \node[layer, below=0.45cm of dev] (mcu) {\textbf{MCU drivers} --- RCC, GPIO, TIM, ADC, DMA, SPI, I\textsuperscript{2}C, UART, SysTick};
-        \node[layer, below=0.45cm of mcu, fill=gray!10] (cmsis) {\textbf{CMSIS} --- core and STM32F407 register definitions};
-        \draw[line] (plat) -- (app);
-        \draw[line] (app) -- (dev);
+        \node[topbox, fill=gray!10] (plat) {\textbf{Platform} --- \code{main}, event adapter, ISRs, BSP, motor service};
+
+        \node[colbox, below left=0.55cm and -5.75cm of plat] (app)
+            {\textbf{Application} (hardware-independent)\\event queue, motor state, PID controller, config service, UI model, menu tree};
+        \node[colbox, below=0.45cm of app] (ui)
+            {\textbf{OLED UI engine} (vendored)\\generic pages, items and windows};
+
+        \node[colbox, below right=0.55cm and -5.75cm of plat] (dev)
+            {\textbf{Device drivers}\\SSD1309, W25Q128, button, encoder};
+        \node[colbox, below=0.45cm of dev] (mcu)
+            {\textbf{MCU drivers}\\RCC, GPIO, TIM, ADC, DMA, SPI, I\textsuperscript{2}C, UART, SysTick};
+        \node[colbox, below=0.45cm of mcu, fill=gray!10] (cmsis)
+            {\textbf{CMSIS}\\core and STM32F407 register definitions};
+
+        \draw[line] (plat.south -| app.north) -- (app.north);
+        \draw[line] (app) -- (ui);
+        \draw[line] (plat.south -| dev.north) -- (dev.north);
         \draw[line] (dev) -- (mcu);
         \draw[line] (mcu) -- (cmsis);
     \end{tikzpicture}
@@ -71,7 +85,7 @@ it, never the ones above.
           positional PID controller and trace buffer, the configuration
           transaction service and the menu content.
     \item The \textbf{platform} layer binds everything to this board: the pin
-          map, the initialisation sequence, the interrupt handlers, and the
+          map, the initialization sequence, the interrupt handlers, and the
           motor service, which is split into control and PWM output,
           overcurrent protection, configuration storage and the FPGA link.
 \end{itemize}
@@ -89,7 +103,7 @@ All drivers share one contract. A function that can fail returns a
 \code{DriverStatus} value that distinguishes an invalid argument, a timeout,
 a busy bus, an I/O error, a device that is not ready and a value out of range.
 No function waits for a flag without a bound on the number of iterations.
-Table~\ref{tab:drivers} summarises how each peripheral is used.
+Table~\ref{tab:drivers} summarizes how each peripheral is used.
 
 \begin{table}[H]
     \centering
@@ -105,7 +119,7 @@ Table~\ref{tab:drivers} summarises how each peripheral is used.
         ADC1   & \num{12}-bit, single channel, continuous conversion, DMA requests after every conversion \\
         DMA2   & stream~0, channel~0, peripheral to memory, \num{16}-bit, circular, half-transfer and transfer-complete interrupts \\
         SPI1   & master, mode~0, \num{8}-bit, MSB first, \SI{10.5}{\mega\hertz}, software chip select \\
-        I2C1   & master, \SI{400}{\kilo\hertz}; implements the one-, two- and multi-byte receive sequences of the STM32F4 and can recover a bus stuck in the BUSY state by pulsing SCL \\
+        I\textsuperscript{2}C1   & master, \SI{400}{\kilo\hertz}; implements the one-, two- and multi-byte receive sequences of the STM32F4 and can recover a bus stuck in the BUSY state by pulsing SCL \\
         USART2 & \num{115200} baud, 8N1, polling transmit with timeout \\
         GPIO   & mode, output type, speed, pull and alternate function per pin \\
         \bottomrule
@@ -165,7 +179,7 @@ values and sets a ready flag. A DMA transfer, direct-mode or FIFO error sets
 an error flag instead; the main loop reacts to it by stopping the motor if the
 protection is enabled, since the current can no longer be trusted.
 
-\paragraph{Initialisation order.} The order in which the ADC and the DMA are
+\paragraph{Initialization order.} The order in which the ADC and the DMA are
 enabled is critical. If the ADC starts converting before the DMA stream is
 ready, the first request is lost, the ADC raises an overrun and no further
 request is generated. The sequence used is shown in

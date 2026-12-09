@@ -215,7 +215,7 @@ In VS Code, install the recommended **Cortex-Debug** extension, open this
 repository root, select `STM32F407: DAPLink + OpenOCD`, and press `F5`.
 The debugger builds the Debug preset, starts OpenOCD, programs the ELF, and
 stops at `main` automatically. VS Code also provides the visible tasks
-`固件：构建`, `固件：下载`, and `固件：调试服务器`.
+`Firmware: Build`, `Firmware: Flash`, and `Firmware: Debug Server`.
 
 The default probe configuration is in `Software/openocd/daplink.cfg`; an ST-Link
 alternative remains in `Software/openocd/stlink.cfg`. To use another probe,

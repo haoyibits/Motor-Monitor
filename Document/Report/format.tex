@@ -1,46 +1,46 @@
 % --------------------------------------------------
-% 语言与编码
+% Language and encoding
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[english]{babel}
 
 % --------------------------------------------------
-% 页面与段落设置
+% Page and paragraph layout
 \usepackage[a4paper, margin=1in]{geometry}
 \setlength{\parskip}{0.8em}
 \setlength{\parindent}{0pt}
 
 % --------------------------------------------------
-% 字体和标题格式
+% Fonts and heading format
 \usepackage{titlesec}
 \titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
-% 每一章和每一个附录另起一页
+% Start every chapter and appendix on a new page
 \newcommand{\sectionbreak}{\clearpage}
 
 % --------------------------------------------------
-% 数学与符号支持
+% Math and symbol support
 \usepackage{amsmath, amssymb, amsfonts}
-\usepackage{physics}
 \usepackage{mathtools}
 \usepackage{siunitx}
 
 % --------------------------------------------------
-% 字体: IEEE 要求 Times (New) Roman, 正文 10 pt
-% newtx 须在 amsmath 之后加载, 数学公式同样使用 Times 风格
+% Font: IEEE requires Times (New) Roman, 10 pt body text
+% newtx must load after amsmath; math also uses the Times style
 \usepackage{newtxtext}
 \usepackage{newtxmath}
 
 % --------------------------------------------------
-% 图表支持
+% Figures and tables
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage{flafter}
 \usepackage{subcaption}
 \usepackage{enumitem}
 \usepackage[most]{tcolorbox}
 \tcbset{colframe=black!85!white, colback=gray!10, coltitle=white, fonttitle=\bfseries}
 % --------------------------------------------------
-% 其他包
+% Other packages
 \usepackage{hyperref}
 \hypersetup{
     colorlinks=true,
@@ -78,18 +78,18 @@
 
 \lstset{style=mystyle}
 % --------------------------------------------------
-% 未完成章节的占位标记, 写完一节就删掉该节的 \todo
-% 可选参数说明还缺什么, 例如 \todo[Add the schematic]
+% Placeholder for unfinished sections; delete a section's \todo once it is written
+% The optional argument says what is missing, e.g. \todo[Add the schematic]
 \newcommand{\todo}[1][To be written]{\textcolor{red}{[#1]}\par}
 
-% 正文里的代码标识符
+% Code identifiers in body text
 \newcommand{\code}[1]{\texttt{#1}}
 
-% 框图和状态图
+% Block diagrams and state diagrams
 \usetikzlibrary{positioning, arrows.meta}
 
 % --------------------------------------------------
-% 封面设置
+% Title page settings
 
 \newcommand{\reporttitle}{Motor Controller}
 \newcommand{\reportsubtitle}{Technical Report}

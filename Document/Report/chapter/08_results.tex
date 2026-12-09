@@ -6,18 +6,18 @@
 
 The two PWM outputs were measured with the DSLogic Plus, with the output
 source set to \emph{Auto} so that the microcontroller (PB4) and the FPGA
-generate the same waveform at the same time. A PWM decoder of the analyser
-reports the period and the duty cycle of every cycle. The analyser samples
+generate the same waveform at the same time. A PWM decoder of the analyzer
+reports the period and the duty cycle of every cycle. The analyzer samples
 at \SI{20}{MS/s}, so each edge is placed to within \SI{50}{ns}, which is
 \SI{0.25}{\percent} of the shortest period of \SI{20}{\micro\second}. The
 values below are means over all cycles of a capture, which reduces this
-quantisation further.
+quantization further.
 Figure~\ref{fig:pwm-capture} shows three set points across the frequency
 range, with the FPGA output in the upper row and the microcontroller output
 in the lower row of each capture; Table~\ref{tab:pwm-results} gives the mean
 of the decoded cycles.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \begin{subfigure}{\textwidth}
         \centering
@@ -71,7 +71,7 @@ microcontroller output is consistently about \SI{0.2}{\percent} longer:
 \SI{50}{\micro\second} at \SI{20}{\kilo\hertz}. The timer settings cannot be
 the cause, because both periods are whole numbers of timer counts
 (\num{16800} and \num{4200} counts at \SI{84}{\mega\hertz}); and since the
-FPGA output, which is clocked by a crystal, measures exactly, the analyser
+FPGA output, which is clocked by a crystal, measures exactly, the analyzer
 is not the cause either. The deviation is the frequency error of the internal
 RC oscillator that clocks the microcontroller (Section~\ref{sec:firmware}),
 and it is well within its \SI{1}{\percent} specification.
@@ -103,7 +103,7 @@ The mean of each snapshot was removed, a Hann window applied, and the
 amplitude spectra of the thirty snapshots averaged
 (Figure~\ref{fig:spectrum}).
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=0.85\textwidth]{../Chart/adc_spectrum_20khz.pdf}
     \caption{Spectrum of the raw ADC samples at a \SI{20}{\kilo\hertz} PWM.}
@@ -144,14 +144,18 @@ counts (\SI{2.58}{\volt}, Table~\ref{tab:thresholds}). The firmware then
 pulls the enable low, and the signal drops at once to the zero-current level
 of \SI{0.83}{\volt}.
 
-The detection latency of the firmware is about \SI{3}{\milli\second}: the
-average is updated every \SI{190}{\micro\second}, compared with the
-threshold every millisecond, and three consecutive hits are required. At
-\SI{20}{\milli\second} per division, the capture cannot resolve this
-latency, but it shows that the latency is short compared with the rise of
-the stall current, which is set by the mechanics of the motor.
+The detection latency of the firmware is about \SIrange{1}{2}{\milli\second}
+(plus at most one display-frame transfer if an OLED refresh is already in
+progress): the half-buffer average is updated every \SI{190}{\micro\second},
+compared with the threshold every millisecond, and a single averaged reading
+above the threshold immediately shuts down the driver and schedules an
+automatic restart (locking out permanently after three consecutive trips until
+the system is manually reset). At \SI{20}{\milli\second} per division, the
+capture cannot resolve this latency, but it shows that the software reaction
+time is negligible compared with the rise of the stall current, which is set by
+the mechanics of the motor.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{../Photo/overcurrent_trip.png}
     \caption{Overcurrent trip during a stall.}
@@ -176,7 +180,7 @@ is stopped. The shaded interval after the trip at \SI{28.4}{s} is therefore
 not measured but set to the configured restart delay of \SI{3}{s}, and the
 later samples are shifted by this amount.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=0.9\textwidth]{../Chart/pid_step.pdf}
     \caption{Speed-loop response to setpoint steps and load.}
@@ -216,11 +220,11 @@ samples lie outside the \SI{2}{\percent} band.
 
 The PWM that the FPGA generates from the received frames was already compared
 with the set values in Section~\ref{sec:results-pwm}. To check the link
-itself, the logic analyser decoded both directions of the UART at
+itself, the logic analyzer decoded both directions of the UART at
 \SI{115200}{baud} while a new duty cycle was confirmed in the menu.
 Figure~\ref{fig:fpga-link} shows the request and the response.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{../Photo/fpga_link_frames.png}
     \caption{SET\_PWM request and ACK on the UART link.}
@@ -260,7 +264,7 @@ was tested on the board with the cases of Table~\ref{tab:robustness}.
         3 & Cause an overcurrent; check the fault, restart and maximum-attempts notifications & Pass \\
         4 & Hold each button; check debounce, repeat rate and responsiveness & Pass \\
         5 & Disconnect the display and the flash separately; the system must start and stay responsive & Pass \\
-        6 & Force a stuck I2C bus (SDA low); check the recovery clock pulses & Pass \\
+        6 & Force a stuck I\textsuperscript{2}C bus (SDA low); check the recovery clock pulses & Pass \\
         7 & Turn the encoder through the counter wrap-around in both directions; check the speed & Pass \\
         \bottomrule
     \end{tabular}
@@ -269,6 +273,6 @@ was tested on the board with the cases of Table~\ref{tab:robustness}.
 \end{table}
 
 All seven cases passed. In particular, a missing display or flash chip and a
-stuck I2C bus do not block the main loop, so motor control and overcurrent
+stuck I\textsuperscript{2}C bus do not block the main loop, so motor control and overcurrent
 protection keep running when a peripheral fails.
 

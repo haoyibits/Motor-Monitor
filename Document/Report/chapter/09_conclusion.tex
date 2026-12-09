@@ -2,7 +2,6 @@
 \label{sec:conclusion}
 
 \subsection{Summary}
-% 还缺: 实测达成的指标 (PWM 精度, 保护响应时间等), 等第 8 章的测量补齐后加一段.
 
 The project progressed from a breadboard prototype built with vendor HAL code
 to a custom carrier board running firmware written entirely at register level.
@@ -28,8 +27,10 @@ The measurements of Section~\ref{sec:results} put numbers on these claims.
 The PWM period is within \SI{0.2}{\percent} of its set value on the
 microcontroller, limited by the internal oscillator, and exact on the FPGA;
 the duty cycle is within \SI{0.05}{\percent} on both. The overcurrent
-protection stops a stalled motor about \SI{3}{ms} after the current crosses
-the threshold and restarts it automatically. The speed loop settles within
+protection stops a stalled motor within about \SIrange{1}{2}{ms} of the
+averaged current crossing the threshold, restarts it automatically after a
+configurable delay, and locks out safely after three consecutive trips until a
+manual system reset. The speed loop settles within
 \SI{2}{\percent} of a new target in \SI{1.1}{s} to \SI{1.9}{s} with at most
 \SI{1.5}{rpm} of overshoot, and recovers from an
 overcurrent trip under load in \SI{2.2}{s}. The firmware uses less than
@@ -37,7 +38,7 @@ overcurrent trip under load in \SI{2.2}{s}. The firmware uses less than
 
 \subsection{Known Limitations}
 \label{sec:limitations}
-% 这几条都是从代码里核实过的现状. 如果之后修掉了某一条, 记得从这里删掉.
+% Each item below was verified against the code. If one gets fixed later, remove it from here.
 
 \begin{itemize}[nosep]
     \item \textbf{Manual PID tuning and fixed loop rate.} The speed PID
@@ -53,11 +54,14 @@ overcurrent trip under load in \SI{2.2}{s}. The firmware uses less than
           oscillator. The external crystal is supported by the clock driver
           but has not been validated on the board; this is the next
           hardware test.
-    \item \textbf{Thresholds in ADC counts.} The overcurrent thresholds are
-          compile-time constants expressed in ADC counts and cannot be
-          changed from the menu. Expressing them in amperes would make them
-          editable from the menu like the other parameters.
-    \item \textbf{No wear levelling.} The configuration is always written to
+    \item \textbf{Thresholds and clamp-diode offset.} The overcurrent
+          thresholds are compile-time constants expressed in raw ADC counts,
+          including the \SI{0.83}{\volt} baseline caused by reverse leakage of
+          the \SI{1}{\ampere} Schottky clamp diode into the
+          \SI{62}{\kilo\ohm} load resistor. Replacing the clamp with a
+          low-leakage small-signal diode and calibrating the thresholds in
+          milliamperes would make them directly editable from the menu.
+    \item \textbf{No wear leveling.} The configuration is always written to
           the same flash sector. With one erase per confirmed change this is
           far from the endurance limit, but it would not suit a value that
           is saved frequently.

@@ -63,6 +63,7 @@
 \newlabel{sub@fig:pcb-assembled}{{c}{9}{Assembled Rev.~2 board}{figure.caption.17}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Copper layers and assembled carrier board.}}{9}{figure.caption.17}\protected@file@percent }
 \newlabel{fig:pcb}{{6}{9}{Copper layers and assembled carrier board}{figure.caption.17}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.9}Board Bring-up and Hardware Revision}{9}{subsection.3.9}\protected@file@percent }
 \newlabel{fig:pcb-rev1-top}{{7a}{9}{Rev.~1, top}{figure.caption.18}{}}
 \newlabel{sub@fig:pcb-rev1-top}{{a}{9}{Rev.~1, top}{figure.caption.18}{}}
 \newlabel{fig:pcb-rev1-bottom}{{7b}{9}{Rev.~1, bottom}{figure.caption.18}{}}
@@ -73,7 +74,6 @@
 \newlabel{sub@fig:pcb-rev2-bottom}{{d}{9}{Rev.~2, bottom}{figure.caption.18}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Fabricated carrier boards (Rev.~1 and Rev.~2).}}{9}{figure.caption.18}\protected@file@percent }
 \newlabel{fig:pcb-revisions}{{7}{9}{Fabricated carrier boards (Rev.~1 and Rev.~2)}{figure.caption.18}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.9}Board Bring-up and Hardware Revision}{9}{subsection.3.9}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {4}Firmware Architecture}{10}{section.4}\protected@file@percent }
 \newlabel{sec:firmware}{{4}{10}{Firmware Architecture}{section.4}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {4.1}From HAL to Register-Level Drivers}{10}{subsection.4.1}\protected@file@percent }
@@ -87,7 +87,7 @@
 \newlabel{sec:adc-dma}{{4.4}{11}{ADC with Circular DMA}{subsection.4.4}{}}
 \@writefile{toc}{\contentsline {paragraph}{Sampling rate.}{11}{paragraph*.21}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Half-buffer averaging.}{11}{paragraph*.22}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Initialisation order.}{12}{paragraph*.23}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Initialization order.}{12}{paragraph*.23}\protected@file@percent }
 \newlabel{lst:adc-dma}{{1}{12}{ADC--DMA start-up sequence (simplified from \texttt {adc\_dma\_init()})}{lstlisting.1}{}}
 \@writefile{lol}{\contentsline {lstlisting}{\numberline {1}{\ignorespaces ADC--DMA start-up sequence (simplified from \texttt  {adc\_dma\_init()}).}}{12}{lstlisting.1}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {4.5}Scheduling}{12}{subsection.4.5}\protected@file@percent }
@@ -131,14 +131,14 @@
 \@writefile{toc}{\contentsline {paragraph}{Frame parser.}{18}{paragraph*.41}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{PWM generator.}{18}{paragraph*.42}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Serial divider.}{18}{paragraph*.43}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Simulation of the FPGA design, split at \SI {320}{\micro \second }.}}{19}{figure.caption.45}\protected@file@percent }
-\newlabel{fig:fpga-sim}{{12}{19}{Simulation of the FPGA design, split at \SI {320}{\micro \second }}{figure.caption.45}{}}
 \@writefile{toc}{\contentsline {paragraph}{Diagnostics.}{19}{paragraph*.44}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {6.3}Simulation}{19}{subsection.6.3}\protected@file@percent }
 \newlabel{sec:fpga-sim}{{6.3}{19}{Simulation}{subsection.6.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Simulation of the FPGA design, split at \SI {320}{\micro \second }.}}{19}{figure.caption.45}\protected@file@percent }
+\newlabel{fig:fpga-sim}{{12}{19}{Simulation of the FPGA design, split at \SI {320}{\micro \second }}{figure.caption.45}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {6.4}Implementation}{19}{subsection.6.4}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {11}{\ignorespaces FPGA resource utilisation after implementation.}}{20}{table.caption.46}\protected@file@percent }
-\newlabel{tab:fpga-util}{{11}{20}{FPGA resource utilisation after implementation}{table.caption.46}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {11}{\ignorespaces FPGA resource utilization after implementation.}}{20}{table.caption.46}\protected@file@percent }
+\newlabel{tab:fpga-util}{{11}{20}{FPGA resource utilization after implementation}{table.caption.46}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {7}Configuration Storage and User Interface}{21}{section.7}\protected@file@percent }
 \newlabel{sec:config-ui}{{7}{21}{Configuration Storage and User Interface}{section.7}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.1}SPI Flash Driver}{21}{subsection.7.1}\protected@file@percent }
@@ -149,6 +149,7 @@
 \@writefile{toc}{\contentsline {subsection}{\numberline {7.4}OLED Menu}{22}{subsection.7.4}\protected@file@percent }
 \@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Menu tree.}}{22}{figure.caption.48}\protected@file@percent }
 \newlabel{fig:menu}{{13}{22}{Menu tree}{figure.caption.48}{}}
+\@writefile{toc}{\contentsline {paragraph}{Real-time PID curve display.}{23}{paragraph*.49}\protected@file@percent }
 \newlabel{fig:oled-main}{{14a}{23}{Main menu}{figure.caption.50}{}}
 \newlabel{sub@fig:oled-main}{{a}{23}{Main menu}{figure.caption.50}{}}
 \newlabel{fig:oled-pwm}{{14b}{23}{PWM Control list}{figure.caption.50}{}}
@@ -159,19 +160,18 @@
 \newlabel{sub@fig:oled-fault}{{d}{23}{Overcurrent popup}{figure.caption.50}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces OLED user interface on the board.}}{23}{figure.caption.50}\protected@file@percent }
 \newlabel{fig:oled-photos}{{14}{23}{OLED user interface on the board}{figure.caption.50}{}}
-\@writefile{toc}{\contentsline {paragraph}{Real-time PID curve display.}{23}{paragraph*.49}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces PWM outputs at three set points.}}{24}{figure.caption.51}\protected@file@percent }
-\newlabel{fig:pwm-capture}{{15}{24}{PWM outputs at three set points}{figure.caption.51}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {8}Testing and Results}{24}{section.8}\protected@file@percent }
 \newlabel{sec:results}{{8}{24}{Testing and Results}{section.8}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {8.1}PWM Output}{24}{subsection.8.1}\protected@file@percent }
 \newlabel{sec:results-pwm}{{8.1}{24}{PWM Output}{subsection.8.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces PWM outputs at three set points.}}{24}{figure.caption.51}\protected@file@percent }
+\newlabel{fig:pwm-capture}{{15}{24}{PWM outputs at three set points}{figure.caption.51}{}}
 \@writefile{lot}{\contentsline {table}{\numberline {13}{\ignorespaces Set and measured PWM parameters.}}{24}{table.caption.52}\protected@file@percent }
 \newlabel{tab:pwm-results}{{13}{24}{Set and measured PWM parameters}{table.caption.52}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Spectrum of the raw ADC samples at a \SI {20}{\kilo \hertz } PWM.}}{25}{figure.caption.53}\protected@file@percent }
-\newlabel{fig:spectrum}{{16}{25}{Spectrum of the raw ADC samples at a \SI {20}{\kilo \hertz } PWM}{figure.caption.53}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {8.2}Current Measurement and Overcurrent Protection}{25}{subsection.8.2}\protected@file@percent }
 \newlabel{sec:results-current}{{8.2}{25}{Current Measurement and Overcurrent Protection}{subsection.8.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Spectrum of the raw ADC samples at a \SI {20}{\kilo \hertz } PWM.}}{25}{figure.caption.53}\protected@file@percent }
+\newlabel{fig:spectrum}{{16}{25}{Spectrum of the raw ADC samples at a \SI {20}{\kilo \hertz } PWM}{figure.caption.53}{}}
 \@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Overcurrent trip during a stall.}}{26}{figure.caption.54}\protected@file@percent }
 \newlabel{fig:overcurrent-trip}{{17}{26}{Overcurrent trip during a stall}{figure.caption.54}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {8.3}Speed Measurement and Control}{26}{subsection.8.3}\protected@file@percent }

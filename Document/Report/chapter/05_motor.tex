@@ -171,10 +171,11 @@ to zero, the integrator is cleared and the duty cycle is driven to
     \label{tab:pid-defaults}
 \end{table}
 
-Table~\ref{tab:pid-defaults} summarises the default gains and limits. All gains
+Table~\ref{tab:pid-defaults} summarizes the default gains and limits. All gains
 can be tuned live from the OLED menu without restarting the motor, and an
-emergency shutdown or overcurrent fault resets both controllers and their
-integrators so that accumulated error never carries over into a restart.
+emergency shutdown or overcurrent fault resets the controller, its integrator
+and the setpoint ramp so that accumulated error never carries over into a
+restart.
 
 \subsection{Overcurrent Protection}
 
@@ -213,20 +214,21 @@ disabled is bounded by the averaging window (\SI{190}{\micro\second}), the
 scheduling period (\SI{1}{\milli\second}) and the longest handler that can
 delay the main loop, which is the rendering of one display frame.
 
-\paragraph{Automatic restart.} After a fault the firmware can try to restart
-the motor on its own. If automatic restart is enabled and the number of
-attempts is below the configured maximum, a restart is scheduled after the
-configured delay (\SIrange{1}{60}{\second}); when the delay expires the
-attempt counter is incremented and the stored configuration is applied again,
-which restarts the motor through the STARTING state. The attempt counter is
-cleared after the motor has run for \SI{10}{\second} without a fault, so that
-isolated faults far apart in time are not added together.
+\paragraph{Automatic restart.} After a single overcurrent trip the firmware
+stops the motor immediately and can try to restart it on its own. If automatic
+restart is enabled and the number of consecutive trips is below the configured
+maximum (\num{3} by default, adjustable over \numrange{1}{10}), a restart is
+scheduled after the configured delay (\SI{3}{\second} by default, adjustable
+over \SIrange{1}{60}{\second}); when the delay expires the attempt counter is
+incremented and the stored configuration is applied again, bringing the motor
+back through the STARTING state. The attempt counter is cleared once the motor
+has run for \SI{10}{\second} without a fault, so that isolated trips far apart
+in time do not accumulate.
 
-When the maximum number of attempts (\numrange{1}{10}) is reached, the motor
-stays off and the decision is handed to the user: a menu offers to retry,
-which clears the counter and restarts the motor, or to cancel, which sets the
-output source to \emph{disabled} and stores this choice in flash, so the motor
-also stays off after the next power-up.
+When the fault persists and the maximum number of consecutive trips (\num{3}
+by default) is reached, automatic restart locks out: the motor remains disabled
+and the OLED displays a permanent fault popup instructing the operator to clear
+the mechanical fault and manually reset the system.
 
 \paragraph{Notifications.} The three events --- fault detected, restart in
 progress, maximum attempts reached --- are reported through a callback and

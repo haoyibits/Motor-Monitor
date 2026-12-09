@@ -14,7 +14,7 @@ blocks of the system and Table~\ref{tab:components} lists the main
 components. The complete schematic is reproduced in
 Appendix~\ref{app:schematic}; the following subsections take its blocks in
 turn and use their names. The microcontroller is
-the centre of the system: it generates or delegates the PWM signal, sets the
+the center of the system: it generates or delegates the PWM signal, sets the
 direction and enable inputs of the motor driver, samples the motor current,
 counts the encoder pulses and serves the user interface. The complete pin
 assignment is given in Appendix~\ref{app:pinout}.
@@ -171,7 +171,10 @@ related by
 This is the ideal relation. On the board, the output of the stage is
 \SI{0.83}{\volt} with no motor current, measured at the ADC pin with the motor
 disabled, which corresponds to an offset of $N_0 \approx \num{1030}$ counts.
-The current is therefore
+This baseline comes from the reverse leakage current ($\approx \SI{13}{\micro\ampere}$
+at room temperature) of the low-$V_F$, \SI{1}{\ampere} Schottky clamp diode
+(\code{PMEG2010ER}, connected to the \SI{3.3}{\volt} rail) flowing into the
+\SI{62}{\kilo\ohm} load resistor. The current is therefore
 \begin{equation}
     I_\mathrm{motor} = (N - N_0) \cdot \SI{26}{\micro\ampere} ,
     \label{eq:adc-offset}
@@ -259,7 +262,7 @@ motor connector, which also carries the two motor terminals and ground. Its
 outputs therefore already have the logic level of the microcontroller and
 are connected to the timer inputs directly.
 
-\paragraph{Display.} The SSD1309 is connected to I2C1 on PB6 (SCL) and PB7
+\paragraph{Display.} The SSD1309 is connected to I\textsuperscript{2}C1 on PB6 (SCL) and PB7
 (SDA) at \SI{400}{\kilo\hertz}, with \num{7}-bit address \code{0x3C}, through
 a four-pin connector with SDA, SCL, \SI{3.3}{\volt} and ground. The carrier has
 no pull-up resistors on the
@@ -293,21 +296,21 @@ The carrier is a two-layer board. Figure~\ref{fig:pcb} shows the two copper
 layers and a Rev.~2 board right after assembly, with the motor and the display
 mounted.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
-    \begin{subfigure}[b]{0.29\textwidth}
+    \begin{subfigure}[b]{0.30\textwidth}
         \centering
-        \includegraphics[height=4.6cm]{../PCB/top.png}
+        \includegraphics[height=4.4cm]{../PCB/top.png}
         \caption{Top layer.}
     \end{subfigure}\hfill
-    \begin{subfigure}[b]{0.29\textwidth}
+    \begin{subfigure}[b]{0.30\textwidth}
         \centering
-        \includegraphics[height=4.6cm]{../PCB/buttom.png}
+        \includegraphics[height=4.4cm]{../PCB/buttom.png}
         \caption{Bottom layer.}
     \end{subfigure}\hfill
     \begin{subfigure}[b]{0.37\textwidth}
         \centering
-        \includegraphics[height=4.6cm]{../Photo/pcb_rev2_assembled.jpg}
+        \includegraphics[height=4.4cm]{../Photo/pcb_rev2_assembled.jpg}
         \caption{Assembled Rev.~2 board.}
         \label{fig:pcb-assembled}
     \end{subfigure}
@@ -328,7 +331,7 @@ mounted.
           circuit are placed together at one edge of the board, next to the
           USB connector. The INA169 sits beside the shunt, so the two sense
           traces are short.
-    \item \textbf{Mechanics.} The core module sits in the centre on its two
+    \item \textbf{Mechanics.} The core module sits in the center on its two
           headers, the four buttons in one corner. A cut-out and two
           positioning holes hold the motor, and four mounting holes are
           placed at the corners.
@@ -336,7 +339,7 @@ mounted.
 
 \subsection{Board Bring-up and Hardware Revision}
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \begin{subfigure}{0.24\textwidth}
         \centering
@@ -385,6 +388,6 @@ motor drive, the encoder and the display, and led to four changes in Rev.~2:
           its rating during stall-current transients.
     \item \textbf{Display header and silkscreen.} A second OLED header
           (\code{OLED2}) opposite \code{OLED1} gives more mounting options,
-          and colour-coded pin labels ease assembly and probing.
+          and color-coded pin labels ease assembly and probing.
 \end{itemize}
 

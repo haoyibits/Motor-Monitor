@@ -79,7 +79,7 @@ conditions hold:
 
 \begin{enumerate}[nosep]
     \item the magic number is correct --- an erased flash reads as
-          \code{0xFFFF} and is recognised here;
+          \code{0xFFFF} and is recognized here;
     \item every field is within its valid range, for example a frequency
           between \SI{100}{\hertz} and \SI{50}{\kilo\hertz};
     \item the checksum computed over the fields matches the stored one.
@@ -144,8 +144,8 @@ auxiliary-drawing hook (\code{General\_ShowAuxiliaryFunction}). On every
 $(\text{target}, \text{measured}, \text{output})$ to a \num{64}-sample ring
 buffer (\SI{6.4}{\second} of rolling history) exposed through a read-only
 accessor. The plotting widget zooms the vertical axis to the samples in the
-window, with a \SI{10}{\percent} margin and a small mode-dependent minimum span
-(\SI{10}{rpm}), so that the small speed
+window, with a \SI{10}{\percent} margin and a minimum span of
+\SI{10}{rpm}, so that the small speed
 changes caused by small duty adjustments remain visible; the current zoom range
 is printed as Y-axis labels. A single-line header shows measured/target value
 and the commanded duty, the setpoint is drawn as a dashed line, the measured
@@ -161,7 +161,7 @@ of the main menu, the list of the PWM Control page with the current values,
 the PID Control page with the inline curve after a start to \SI{65}{rpm},
 and the overcurrent popup drawn over that page.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \begin{subfigure}{0.48\textwidth}
         \centering

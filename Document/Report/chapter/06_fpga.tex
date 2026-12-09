@@ -110,7 +110,7 @@ active-low synchronous reset connected to a push button.
 \end{figure}
 
 \paragraph{UART receiver.} The asynchronous input first passes through a
-two-flip-flop synchroniser. A four-state machine then detects the start bit,
+two-flip-flop synchronizer. A four-state machine then detects the start bit,
 checks it again half a bit period later to reject glitches, and samples each
 data bit in the middle of the bit, every
 $\lfloor \num{50000000} / \num{115200} \rfloor = 434$ clock cycles. The byte
@@ -183,7 +183,7 @@ Figure~\ref{fig:fpga-sim} shows the simulation, which ends with the message
 CRC: \code{link\_error} rises, a NACK is sent, and the PWM keeps the period
 and the duty cycle of the first frame.
 
-\begin{figure}[tbp]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{../Photo/fpga_sim.png}
     \caption{Simulation of the FPGA design, split at \SI{320}{\micro\second}.}
@@ -225,7 +225,7 @@ minimal PS uses no PL resources.
         Available                  & \num{53200} & \num{106400} & \num{13300} \\
         \bottomrule
     \end{tabular}
-    \caption{FPGA resource utilisation after implementation.}
+    \caption{FPGA resource utilization after implementation.}
     \label{tab:fpga-util}
 \end{table}
 

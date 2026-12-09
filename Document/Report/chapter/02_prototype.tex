@@ -22,7 +22,7 @@ The prototype combined the following off-the-shelf parts:
 \begin{itemize}[nosep]
     \item \textbf{Microcontroller.} An STM32F407VGT6 core module with two
           $2 \times 20$ pin headers, on-board \SI{3.3}{\volt} regulator, and
-          W25Q128 SPI flash---the same module later plugged into the custom
+          W25Q128 SPI flash --- the same module later plugged into the custom
           carrier board.
     \item \textbf{Motor driver.} A TB6612FNG dual H-bridge breakout board
           plugged into the breadboard, driving the brushed DC gear motor (1:90
@@ -92,7 +92,7 @@ exposed five practical limitations that directly shaped the custom PCB
           \SI{185}{\milli\volt\per\ampere} for the \SI{5}{\ampere} variant).
           Because the small gear motor draws under \SI{100}{\milli\ampere} in
           normal operation, the entire working current spans less than
-          \SI{20}{\milli\volt}---only a few dozen 12-bit ADC counts, easily
+          \SI{20}{\milli\volt} --- only a few dozen 12-bit ADC counts, easily
           buried in switching ripple and offset drift. \emph{Decision:} replace
           the Hall sensor on the PCB with an INA169 high-side current monitor,
           a \SI{0.5}{\ohm} shunt, and a \SI{62}{\kilo\ohm} load resistor
@@ -126,7 +126,7 @@ exposed five practical limitations that directly shaped the custom PCB
           minimal setup and can be moved safely without risking hardware damage.
     \item \textbf{Driver control and transparency.} The ST HAL accelerated
           initial validation, but its abstractions obscured critical hardware
-          details---such as the exact ADC/DMA initialization sequence---and
+          details --- such as the exact ADC/DMA initialization sequence --- and
           added code overhead. \emph{Decision:} keep the HAL firmware strictly
           as a known-good baseline for PCB bring-up, then replace it with
           self-written register-level drivers.
